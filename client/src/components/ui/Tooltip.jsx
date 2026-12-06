@@ -29,7 +29,7 @@ export function Tooltip({ content, position = 'top', className, children }) {
           id={tooltipId}
           role="tooltip"
           className={twMerge(
-            'absolute z-50 px-2.5 py-1 rounded-lg bg-panel-2 text-ink border border-line font-mono text-xs whitespace-nowrap pointer-events-none shadow-window',
+            'absolute z-[70] px-2.5 py-1 rounded-lg bg-panel-2 text-ink border border-line font-mono text-xs whitespace-nowrap pointer-events-none shadow-window',
             positions[position] || positions.top
           )}
         >

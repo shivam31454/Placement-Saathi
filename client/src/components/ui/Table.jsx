@@ -18,7 +18,7 @@ export function TableHeader({ className, children, ...props }) {
   return (
     <thead
       className={twMerge(
-        'bg-panel-2 border-b border-line sticky top-0 z-10',
+        'bg-panel-2 border-b border-line sticky top-0 z-20',
         className
       )}
       {...props}

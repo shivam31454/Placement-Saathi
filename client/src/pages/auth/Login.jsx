@@ -1,118 +1,175 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, Eye, EyeOff, LogIn } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
-import Input from '../../components/ui/Input';
-import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
-import { motion } from 'framer-motion';
-import { LogIn, Eye, EyeOff } from 'lucide-react';
+import { Button, Input, ThemeToggle, Window } from '../../components/ui';
 
 const Login = () => {
-    const [formData, setFormData] = useState({
-        email: '',
-        password: '',
-    });
-    const [showPassword, setShowPassword] = useState(false);
-    const { login, isLoading, error } = useAuthStore();
-    const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+  });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const { login, isLoading, error } = useAuthStore();
+  const navigate = useNavigate();
 
-    const { email, password } = formData;
+  const { email, password } = formData;
 
-    const onChange = (e) =>
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+  const onChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: '' }));
+    }
+  };
 
-    const onSubmit = async (e) => {
-        e.preventDefault();
-        const result = await login(formData);
-        if (result.success) {
-            navigate('/dashboard');
-        }
-    };
+  const validate = () => {
+    const nextErrors = {};
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = 'Enter a valid email address.';
+    }
+    if (!password) {
+      nextErrors.password = 'Enter your password.';
+    }
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
 
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-dark-bg relative overflow-hidden p-4">
-            {/* Background Decorations */}
-            <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-                <div className="absolute -top-[20%] -left-[10%] w-[700px] h-[700px] bg-primary-500/20 rounded-full blur-[120px] animate-pulse-glow"></div>
-                <div className="absolute top-[20%] -right-[10%] w-[600px] h-[600px] bg-secondary-500/10 rounded-full blur-[100px] animate-float"></div>
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+    const result = await login(formData);
+    if (result.success) {
+      navigate('/dashboard');
+    }
+  };
+
+  return (
+    <div className="ide-app min-h-screen bg-canvas text-ink flex flex-col">
+      <header className="h-[60px] border-b border-line bg-panel px-4 sm:px-6 flex items-center justify-between">
+        <Link
+          to="/"
+          className="font-mono text-base font-bold text-ink flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        >
+          <span className="text-accent">&gt;_</span>
+          <span>placement-saathi</span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <ThemeToggle variant="inline" />
+          <Link to="/signup">
+            <Button variant="secondary" size="sm">
+              Sign up
+            </Button>
+          </Link>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-content w-full mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 min-[900px]:grid-cols-12 gap-8 items-center">
+        <section className="hidden min-[900px]:flex min-[900px]:col-span-6 flex-col gap-5">
+          <div>
+            <p className="font-mono text-xs text-accent mb-2">// workspace.auth</p>
+            <h1 className="font-sans text-3xl lg:text-4xl font-bold tracking-tight text-ink">
+              Pick up your prep where you left off.
+            </h1>
+            <p className="font-sans text-base text-muted mt-3 max-w-md">
+              Sign in to review your LeetCode weak-topic list, resume mock tests, and run voice interviews.
+            </p>
+          </div>
+
+          <Window filename="saathi.cli">
+            <div className="font-mono text-sm leading-relaxed space-y-2 text-ink">
+              <p>
+                <span className="text-good">$</span> saathi analyze --leetcode aman_dev
+              </p>
+              <p className="text-muted">scoring topic strengths and selecting weak-area sets...</p>
+              <p className="pt-1">
+                <span className="text-good">$</span> saathi interview --with sarah
+              </p>
+              <p className="text-good">ready. voice transcript and follow-ups enabled.</p>
+            </div>
+          </Window>
+        </section>
+
+        <section className="min-[900px]:col-span-6 w-full max-w-md mx-auto">
+          <Window filename="auth.login">
+            <div className="mb-6">
+              <h2 className="font-sans text-2xl font-bold text-ink tracking-tight">
+                Sign in
+              </h2>
+              <p className="font-sans text-sm text-muted mt-1">
+                Access your Placement Saathi dashboard.
+              </p>
             </div>
 
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-                className="w-full max-w-md relative z-10"
-            >
-                <div className="mb-8 text-center">
-                    <Link to="/" className="inline-flex items-center gap-2 mb-8 group">
-                        <div className="w-10 h-10 bg-gradient-to-tr from-primary-600 to-secondary-500 rounded-lg flex items-center justify-center shadow-lg shadow-primary-500/20 group-hover:scale-110 transition-transform duration-300">
-                            <span className="font-bold text-white text-xl">P</span>
-                        </div>
-                        <span className="font-bold text-2xl text-slate-900 dark:text-white tracking-tight">Placement Saathi</span>
-                    </Link>
-                </div>
+            {error && (
+              <div
+                role="alert"
+                className="mb-5 p-3 rounded-lg bg-bad-soft border border-bad text-bad font-mono text-xs flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
 
-                <Card className="backdrop-blur-xl bg-white/80 dark:bg-slate-900/60 border-white/20 dark:border-white/10 shadow-2xl">
-                    <div className="text-center mb-8">
-                        <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Welcome Back</h2>
-                        <p className="text-slate-600 dark:text-slate-400">Sign in to access your dashboard</p>
-                    </div>
+            <form onSubmit={onSubmit} noValidate className="space-y-4">
+              <Input
+                label="Email address"
+                type="email"
+                placeholder="name@example.com"
+                name="email"
+                value={email}
+                onChange={onChange}
+                error={fieldErrors.email}
+                autoComplete="email"
+                required
+              />
 
-                    {error && (
-                        <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 px-4 py-3 rounded-lg flex items-center mb-6 text-sm"
-                        >
-                            {error}
-                        </motion.div>
-                    )}
+              <Input
+                label="Password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Enter your password"
+                name="password"
+                value={password}
+                onChange={onChange}
+                error={fieldErrors.password}
+                autoComplete="current-password"
+                required
+                endIcon={
+                  showPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )
+                }
+                endIconLabel={showPassword ? 'Hide password' : 'Show password'}
+                onEndIconClick={() => setShowPassword((prev) => !prev)}
+              />
 
-                    <form onSubmit={onSubmit} className="space-y-5">
-                        <Input
-                            label="Email Address"
-                            type="email"
-                            placeholder="name@example.com"
-                            name="email"
-                            value={email}
-                            onChange={onChange}
-                            required
-                        />
+              <Button
+                type="submit"
+                isLoading={isLoading}
+                icon={LogIn}
+                className="w-full"
+              >
+                Sign in
+              </Button>
+            </form>
 
-                        <div className="space-y-1">
-                            <Input
-                                label="Password"
-                                type={showPassword ? 'text' : 'password'}
-                                placeholder="••••••••"
-                                name="password"
-                                value={password}
-                                onChange={onChange}
-                                required
-                                endIcon={showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                                onEndIconClick={() => setShowPassword(!showPassword)}
-                            />
-                        </div>
-
-                        <Button
-                            type="submit"
-                            isLoading={isLoading}
-                            className="w-full text-lg py-6 mt-2"
-                            icon={LogIn}
-                        >
-                            Sign In
-                        </Button>
-                    </form>
-
-                    <p className="mt-8 text-center text-slate-600 dark:text-slate-400 text-sm">
-                        Don't have an account?{' '}
-                        <Link to="/signup" className="text-primary-600 hover:text-primary-500 dark:text-primary-400 font-bold transition-colors">
-                            Create Account
-                        </Link>
-                    </p>
-                </Card>
-            </motion.div>
-        </div>
-    );
+            <p className="mt-6 pt-4 border-t border-line font-sans text-sm text-muted text-center">
+              No account yet?{' '}
+              <Link
+                to="/signup"
+                className="font-mono text-xs text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+              >
+                Create account
+              </Link>
+            </p>
+          </Window>
+        </section>
+      </main>
+    </div>
+  );
 };
 
 export default Login;

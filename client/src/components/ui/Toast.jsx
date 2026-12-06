@@ -51,7 +51,7 @@ export function ToastProvider({ children }) {
       <div
         aria-live="polite"
         aria-label="Notifications"
-        className="fixed bottom-4 right-4 z-[80] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
+        className="fixed bottom-4 right-4 z-[70] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
       >
         {toasts.map((item) => {
           const { Icon, color } = variantIcons[item.variant] || variantIcons.default;

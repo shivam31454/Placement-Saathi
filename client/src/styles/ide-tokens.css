@@ -1,6 +1,7 @@
 /* IDE Design System Tokens — Dark is default (:root / :root.dark), Light via :root.light */
 :root,
 :root.dark {
+  color-scheme: dark;
   --bg: #0E1220;
   --panel: #151A2C;
   --panel2: #1B2136;
@@ -41,6 +42,7 @@
 }
 
 :root.light {
+  color-scheme: light;
   --bg: #F4F6FB;
   --panel: #FFFFFF;
   --panel2: #EDF0F8;

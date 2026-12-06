@@ -24,8 +24,8 @@ export const Textarea = React.forwardRef(
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={error ? errorId : undefined}
           className={twMerge(
-            'w-full px-3.5 py-2.5 bg-panel-2 border border-line rounded-lg font-sans text-sm text-ink',
-            'placeholder:text-muted/75 transition-colors duration-150 resize-y',
+            'w-full px-3.5 py-2.5 bg-[var(--panel2)] border border-line rounded-lg font-sans text-sm text-ink',
+            'placeholder:text-muted transition-colors duration-150 resize-y',
             'focus:outline-none focus:border-accent',
             'disabled:opacity-50 disabled:cursor-not-allowed',
             error && 'border-bad focus:border-bad',

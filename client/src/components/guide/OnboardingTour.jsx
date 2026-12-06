@@ -81,7 +81,7 @@ const OnboardingTour = ({ onComplete }) => {
       role="dialog"
       aria-modal="true"
       aria-label="Workspace onboarding tour"
-      className="ide-app fixed inset-0 z-[100] overflow-hidden"
+      className="ide-app fixed inset-0 z-[60] overflow-hidden"
     >
       <div className="absolute inset-0 bg-canvas/75" aria-hidden="true" />
 

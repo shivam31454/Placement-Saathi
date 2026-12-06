@@ -5,6 +5,10 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-padding-top: calc(60px + env(safe-area-inset-top, 0px));
+  }
+
   body {
     @apply bg-slate-50 text-slate-900 dark:bg-[#0f172a] dark:text-gray-100 transition-colors duration-300 antialiased;
   }
@@ -22,6 +26,16 @@
     outline: 2px solid var(--cyan);
     outline-offset: 3px;
     border-radius: 4px;
+  }
+
+  .ide-app input:-webkit-autofill,
+  .ide-app input:-webkit-autofill:hover,
+  .ide-app input:-webkit-autofill:focus,
+  .ide-app textarea:-webkit-autofill,
+  .ide-app select:-webkit-autofill {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: 0 0 0 1000px var(--panel2) inset;
+    transition: background-color 5000s ease-in-out 0s;
   }
 
   /* IDE Markdown Notes theme (reading width 68ch) */
@@ -127,66 +141,6 @@
     font-size: 0.75rem;
     text-transform: uppercase;
     color: var(--muted);
-  }
-
-  /* Legacy styles kept temporarily for unmigrated pages until Step 4 completes */
-  .glass-panel {
-    @apply bg-white/70 dark:bg-slate-800/60 backdrop-blur-xl border border-white/40 dark:border-slate-700/50 shadow-xl ring-1 ring-black/5 dark:ring-white/10;
-  }
-
-  .glass-card {
-    @apply bg-white/40 dark:bg-slate-800/40 backdrop-blur-lg border border-white/30 dark:border-slate-700/30 shadow-lg hover:shadow-xl transition-all duration-300;
-  }
-
-  .glass-button {
-    @apply relative overflow-hidden text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-primary-500/30 active:scale-95;
-    background-color: theme('colors.primary.600');
-  }
-
-  .btn-hover-effect {
-    @apply transition-transform active:scale-95 hover:-translate-y-0.5;
-  }
-
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary-600 to-secondary-500;
-  }
-
-  @keyframes scroll {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
-  }
-
-  .animate-scroll {
-    animation: scroll 30s linear infinite;
-  }
-
-  @keyframes pulse-glow {
-    0%, 100% { opacity: 0.4; transform: scale(1); }
-    50% { opacity: 0.6; transform: scale(1.1); }
-  }
-
-  .animate-pulse-glow {
-    animation: pulse-glow 8s ease-in-out infinite;
-  }
-
-  @keyframes float {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-20px); }
-  }
-
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
-  }
-
-  @keyframes gradient-x {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
-  }
-
-  .animate-gradient-x {
-    background-size: 200% 200%;
-    animation: gradient-x 15s ease infinite;
   }
 }
 

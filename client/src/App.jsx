@@ -79,14 +79,6 @@ function App() {
 
         {/* Student Routes with their own layout until Step 4 migration */}
         <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/test/:id/live"
           element={
             <ProtectedRoute allowedRoles={['student']}>
@@ -103,7 +95,7 @@ function App() {
           }
         />
 
-        {/* Student & Learning Routes wrapped in StudentLayout (pages without own navbar) */}
+        {/* Student & Learning Routes wrapped in StudentLayout */}
         <Route
           element={
             <ProtectedRoute allowedRoles={['student']}>
@@ -111,6 +103,7 @@ function App() {
             </ProtectedRoute>
           }
         >
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/test/:id/instructions" element={<TestInstructions />} />
           <Route path="/test/result/:id" element={<TestResult />} />
           <Route path="/scan-resume" element={<ResumeScan />} />

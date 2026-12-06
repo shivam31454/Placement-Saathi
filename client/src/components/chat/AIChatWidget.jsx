@@ -87,7 +87,7 @@ const AIChatWidget = () => {
   };
 
   return (
-    <div className="ide-app fixed bottom-5 right-5 z-50 flex flex-col items-end pointer-events-none">
+    <div className="ide-app fixed bottom-5 right-5 z-[45] flex flex-col items-end pointer-events-none">
       {isOpen && !isMinimized && (
         <div
           role="dialog"
