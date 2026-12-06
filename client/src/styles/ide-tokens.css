@@ -1,0 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap');
+
+/* Scoped IDE design tokens (Dark is default) */
+.ide-scope {
+  --bg: #0E1220;
+  --panel: #151A2C;
+  --panel2: #1B2136;
+  --line: #2A3250;
+  --text: #E7EAF6;
+  --muted: #8C95B3;
+  --cyan: #5FE3F0;
+  --cyan-ink: #07202A;
+  --green: #7EE787;
+  --amber: #FFC857;
+  --pink: #FF7EB6;
+  --violet: #B69CFF;
+  --header-bg: rgba(14, 18, 32, 0.94);
+  --win-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --head: 'Space Grotesk', 'Trebuchet MS', sans-serif;
+}
+
+.ide-scope.ide-light {
+  --bg: #F4F6FB;
+  --panel: #FFFFFF;
+  --panel2: #EDF0F8;
+  --line: #D5DAEA;
+  --text: #141A33;
+  --muted: #5B6486;
+  --cyan: #0A7C8A;
+  --cyan-ink: #FFFFFF;
+  --green: #1E8E4A;
+  --amber: #A86A00;
+  --pink: #C42B72;
+  --violet: #6A4FD6;
+  --header-bg: rgba(244, 246, 251, 0.94);
+  --win-shadow: 0 24px 60px rgba(20, 26, 51, 0.1);
+}

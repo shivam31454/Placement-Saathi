@@ -1,9 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageSquare, X, Send, Bot, User, Loader2, Sparkles, Minimize2, Maximize2 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { MessageSquare, X, Send, Bot, User, Minimize2, Maximize2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 
+const MotionDiv = motion.div;
+const MotionButton = motion.button;
+
 const AIChatWidget = () => {
+    const location = useLocation();
+    const isLanding = location.pathname === '/';
+
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState([
         { role: 'assistant', content: "Hi! I'm your Placement Saathi AI assistant. How can I help you prepare for your career today?" }
@@ -30,14 +37,11 @@ const AIChatWidget = () => {
         const userMessage = inputValue.trim();
         setInputValue('');
 
-        // Add user message
         const newMessages = [...messages, { role: 'user', content: userMessage }];
         setMessages(newMessages);
         setIsLoading(true);
 
         try {
-            // Prepare history for API (excluding the initial greeting if it's purely local, 
-            // but here we can keep it or filter it. The backend handles it.)
             const history = newMessages.map(msg => ({
                 role: msg.role,
                 content: msg.content
@@ -62,12 +66,115 @@ const AIChatWidget = () => {
         }
     };
 
+    if (isLanding) {
+        const isLight =
+            typeof window !== 'undefined' &&
+            localStorage.getItem('theme') === 'light' &&
+            !document.documentElement.classList.contains('dark');
+
+        return (
+            <div className={`ide-scope${isLight ? ' ide-light' : ''}`} style={{ minHeight: 'auto', background: 'transparent' }}>
+                <div className="ide-chat-root">
+                    {isOpen && !isMinimized && (
+                        <div className="ide-chat-window" role="dialog" aria-label="AI assistant chat">
+                            <div className="ide-chat-bar">
+                                <div className="ide-chat-title">
+                                    <span className="ide-chat-dot" aria-hidden="true" />
+                                    <span>ai.assistant</span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '0.25rem' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsMinimized(true)}
+                                        className="ide-chat-iconbtn"
+                                        aria-label="Minimize chat"
+                                        title="Minimize"
+                                    >
+                                        <Minimize2 className="w-4 h-4" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsOpen(false)}
+                                        className="ide-chat-iconbtn"
+                                        aria-label="Close chat"
+                                        title="Close"
+                                    >
+                                        <X className="w-4 h-4" aria-hidden="true" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="ide-chat-messages">
+                                {messages.map((msg, idx) => (
+                                    <div
+                                        key={idx}
+                                        className={`ide-chat-bubble ${msg.role === 'user' ? 'user' : 'assistant'}`}
+                                    >
+                                        {msg.content}
+                                    </div>
+                                ))}
+                                {isLoading && (
+                                    <div className="ide-chat-bubble assistant">Thinking…</div>
+                                )}
+                                <div ref={messagesEndRef} />
+                            </div>
+
+                            <form onSubmit={handleSendMessage} className="ide-chat-form">
+                                <input
+                                    type="text"
+                                    value={inputValue}
+                                    onChange={(e) => setInputValue(e.target.value)}
+                                    placeholder="Ask about interviews or practice..."
+                                    aria-label="Chat message"
+                                    className="ide-chat-input"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={!inputValue.trim() || isLoading}
+                                    aria-label="Send message"
+                                    className="ide-chat-send"
+                                >
+                                    <Send className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                            </form>
+                        </div>
+                    )}
+
+                    {isOpen && isMinimized && (
+                        <button
+                            type="button"
+                            onClick={() => setIsMinimized(false)}
+                            className="ide-chat-launcher"
+                            aria-label="Resume AI chat"
+                        >
+                            <span className="ide-chat-dot" aria-hidden="true" />
+                            <span>ai.assistant</span>
+                            <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                    )}
+
+                    {!isOpen && (
+                        <button
+                            type="button"
+                            onClick={() => setIsOpen(true)}
+                            className="ide-chat-launcher"
+                            aria-label="Open AI chat assistant"
+                        >
+                            <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                            <span>ask ai</span>
+                        </button>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end pointer-events-none">
             {/* Chat Window */}
             <AnimatePresence>
                 {isOpen && !isMinimized && (
-                    <motion.div
+                    <MotionDiv
                         initial={{ opacity: 0, y: 20, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -93,6 +200,7 @@ const AIChatWidget = () => {
                                     onClick={() => setIsMinimized(true)}
                                     className="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
                                     title="Minimize"
+                                    aria-label="Minimize"
                                 >
                                     <Minimize2 className="w-4 h-4" />
                                 </button>
@@ -100,6 +208,7 @@ const AIChatWidget = () => {
                                     onClick={() => setIsOpen(false)}
                                     className="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
                                     title="Close"
+                                    aria-label="Close"
                                 >
                                     <X className="w-4 h-4" />
                                 </button>
@@ -155,20 +264,21 @@ const AIChatWidget = () => {
                                 <button
                                     type="submit"
                                     disabled={!inputValue.trim() || isLoading}
+                                    aria-label="Send message"
                                     className="p-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:hover:bg-indigo-600 text-white rounded-xl transition-colors shadow-lg shadow-indigo-500/20"
                                 >
                                     <Send className="w-4 h-4" />
                                 </button>
                             </form>
                         </div>
-                    </motion.div>
+                    </MotionDiv>
                 )}
             </AnimatePresence>
 
             {/* Minimized Tab */}
             <AnimatePresence>
                 {isOpen && isMinimized && (
-                    <motion.div
+                    <MotionDiv
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 20 }}
@@ -185,18 +295,19 @@ const AIChatWidget = () => {
                             <span className="font-medium text-sm">Resume Chat</span>
                             <Maximize2 className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity ml-1" />
                         </button>
-                    </motion.div>
+                    </MotionDiv>
                 )}
             </AnimatePresence>
 
             {/* Launcher Button */}
             {!isOpen && (
-                <motion.button
+                <MotionButton
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setIsOpen(true)}
+                    aria-label="Open AI chat assistant"
                     className="pointer-events-auto bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-full shadow-lg shadow-indigo-600/30 flex items-center justify-center transition-colors group relative"
                 >
                     <MessageSquare className="w-6 h-6" />
@@ -210,7 +321,7 @@ const AIChatWidget = () => {
                         Chat with AI
                         <div className="absolute top-1/2 -right-1 w-2 h-2 bg-white dark:bg-gray-800 transform -translate-y-1/2 rotate-45"></div>
                     </div>
-                </motion.button>
+                </MotionButton>
             )}
         </div>
     );

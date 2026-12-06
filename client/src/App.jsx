@@ -175,13 +175,24 @@ function App() {
   );
 }
 
+function GlobalOverlays() {
+  const location = useLocation();
+  const isLanding = location.pathname === '/';
+
+  return (
+    <>
+      <AIChatWidget />
+      {!isLanding && <ThemeToggle />}
+    </>
+  );
+}
+
 function AppWrapper() {
   return (
     <Router>
       <Suspense fallback={<LoadingSpinner />}>
         <App />
-        <AIChatWidget />
-        <ThemeToggle />
+        <GlobalOverlays />
       </Suspense>
     </Router>
   );
