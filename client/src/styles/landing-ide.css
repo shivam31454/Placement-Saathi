@@ -1,4 +1,4 @@
-.ide-scope {
+.ide-landing {
   box-sizing: border-box;
   min-height: 100vh;
   background: var(--bg);
@@ -8,17 +8,17 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.ide-scope *,
-.ide-scope *::before,
-.ide-scope *::after {
+.ide-landing *,
+.ide-landing *::before,
+.ide-landing *::after {
   box-sizing: border-box;
 }
 
-.ide-scope a {
+.ide-landing a {
   color: inherit;
 }
 
-.ide-scope :focus-visible {
+.ide-landing :focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 3px;
   border-radius: 4px;

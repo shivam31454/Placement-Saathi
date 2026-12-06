@@ -67,13 +67,8 @@ const AIChatWidget = () => {
     };
 
     if (isLanding) {
-        const isLight =
-            typeof window !== 'undefined' &&
-            localStorage.getItem('theme') === 'light' &&
-            !document.documentElement.classList.contains('dark');
-
         return (
-            <div className={`ide-scope${isLight ? ' ide-light' : ''}`} style={{ minHeight: 'auto', background: 'transparent' }}>
+            <div className="ide-landing" style={{ minHeight: 'auto', background: 'transparent' }}>
                 <div className="ide-chat-root">
                     {isOpen && !isMinimized && (
                         <div className="ide-chat-window" role="dialog" aria-label="AI assistant chat">

@@ -1,38 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import TerminalPreview from '../components/landing/TerminalPreview';
 import VoiceWaveform from '../components/landing/VoiceWaveform';
-import '../styles/ide-tokens.css';
 import '../styles/landing-ide.css';
 
-const getIsLightMode = () => {
-  if (typeof window === 'undefined') return false;
-  return (
-    localStorage.getItem('theme') === 'light' &&
-    !document.documentElement.classList.contains('dark')
-  );
-};
-
 export default function LandingPage() {
-  const [isLight, setIsLight] = useState(getIsLightMode);
-
-  useEffect(() => {
-    const syncTheme = () => setIsLight(getIsLightMode());
-    const observer = new MutationObserver(syncTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-    window.addEventListener('storage', syncTheme);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('storage', syncTheme);
-    };
-  }, []);
-
   return (
-    <div className={`ide-scope${isLight ? ' ide-light' : ''}`}>
+    <div className="ide-landing">
       <header className="ide-header">
         <div className="ide-wrap">
           <a className="ide-logo" href="#top">

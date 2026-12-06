@@ -1,47 +1,75 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { twMerge } from 'tailwind-merge';
 
-export const Input = React.forwardRef(({ className, error, label, endIcon, onEndIconClick, ...props }, ref) => {
+export const Input = React.forwardRef(
+  (
+    {
+      className,
+      error,
+      label,
+      hint,
+      endIcon,
+      onEndIconClick,
+      endIconLabel = 'Toggle input action',
+      id,
+      ...props
+    },
+    ref
+  ) => {
+    const generatedId = useId();
+    const inputId = id || generatedId;
+    const errorId = `${inputId}-error`;
+
     return (
-        <div className="w-full">
-            {label && (
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 ml-1">
-                    {label}
-                </label>
+      <div className="w-full">
+        {label && (
+          <label
+            htmlFor={inputId}
+            className="block font-mono text-xs uppercase tracking-wider text-muted mb-1.5"
+          >
+            {label}
+          </label>
+        )}
+        <div className="relative">
+          <input
+            id={inputId}
+            ref={ref}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={twMerge(
+              'w-full px-3.5 py-2.5 bg-panel-2 border border-line rounded-lg font-sans text-sm text-ink',
+              'placeholder:text-muted/75 transition-colors duration-150',
+              'focus:outline-none focus:border-accent',
+              'disabled:opacity-50 disabled:cursor-not-allowed',
+              endIcon && 'pr-10',
+              error && 'border-bad focus:border-bad',
+              className
             )}
-            <div className="relative">
-                <input
-                    ref={ref}
-                    className={twMerge(
-                        'w-full px-4 py-2.5 bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg',
-                        'text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500',
-                        'transition-all duration-200',
-                        'focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20',
-                        'disabled:opacity-50 disabled:cursor-not-allowed',
-                        endIcon && 'pr-10',
-                        error && 'border-red-500 focus:border-red-500 focus:ring-red-500/20',
-                        className
-                    )}
-                    {...props}
-                />
-                {endIcon && (
-                    <button
-                        type="button"
-                        onClick={onEndIconClick}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors focus:outline-none flex items-center justify-center"
-                    >
-                        {endIcon}
-                    </button>
-                )}
-            </div>
-            {error && (
-                <p className="mt-1 text-sm text-red-500 dark:text-red-400 ml-1 animate-pulse">
-                    {error}
-                </p>
-            )}
+            {...props}
+          />
+          {endIcon && (
+            <button
+              type="button"
+              onClick={onEndIconClick}
+              aria-label={endIconLabel}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent flex items-center justify-center"
+            >
+              {endIcon}
+            </button>
+          )}
         </div>
+        {hint && !error && (
+          <p className="mt-1.5 font-mono text-xs text-muted">{hint}</p>
+        )}
+        {error && (
+          <p id={errorId} role="alert" className="mt-1.5 font-mono text-xs text-bad">
+            {error}
+          </p>
+        )}
+      </div>
     );
-});
+  }
+);
 
 Input.displayName = 'Input';
 

@@ -1,26 +1,27 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
+import Window from './Window';
 
-const LoadingSpinner = () => {
-    return (
-        <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-dark-bg">
-            <div className="text-center">
-                <div className="relative w-20 h-20 mx-auto mb-6">
-                    {/* Outer ring */}
-                    <div className="absolute inset-0 border-4 border-primary-200 dark:border-primary-900 rounded-full"></div>
-                    {/* Spinning ring */}
-                    <div className="absolute inset-0 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
-                    {/* Inner pulse */}
-                    <div className="absolute inset-3 bg-primary-500 rounded-full animate-pulse opacity-20"></div>
-                </div>
-                <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">
-                    Loading...
-                </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400">
-                    Please wait while we prepare your experience
-                </p>
-            </div>
+const LoadingSpinner = ({ message = 'Preparing your workspace...', fullScreen = true }) => {
+  const content = (
+    <Window filename="session.loading" className="max-w-sm w-full">
+      <div className="flex items-center gap-3 py-2" role="status" aria-live="polite">
+        <Loader2 className="w-5 h-5 text-accent animate-spin shrink-0" aria-hidden="true" />
+        <div>
+          <p className="font-mono text-xs text-ink font-medium">loading modules</p>
+          <p className="font-sans text-xs text-muted mt-0.5">{message}</p>
         </div>
-    );
+      </div>
+    </Window>
+  );
+
+  if (!fullScreen) return content;
+
+  return (
+    <div className="ide-app flex min-h-screen items-center justify-center bg-canvas text-ink p-6">
+      {content}
+    </div>
+  );
 };
 
 export default LoadingSpinner;

@@ -19,6 +19,7 @@ const LearningDashboard = lazy(() => import('./pages/learning/LearningDashboard'
 const SubjectView = lazy(() => import('./pages/learning/SubjectView'));
 const PracticeArena = lazy(() => import('./pages/learning/PracticeArena'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
+const DesignSystem = lazy(() => import('./pages/DesignSystem'));
 
 const AIChatWidget = lazy(() => import('./components/chat/AIChatWidget'));
 const ThemeToggle = lazy(() => import('./components/ui/ThemeToggle'));
@@ -60,6 +61,17 @@ function App() {
   useEffect(() => {
     loadUser();
   }, [loadUser]);
+
+  useEffect(() => {
+    const isLight = localStorage.getItem('theme') === 'light';
+    if (isLight) {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
+    } else {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    }
+  }, []);
 
   return (
     <AnimatePresence mode="wait">
@@ -170,6 +182,7 @@ function App() {
 
         {/* Landing Page */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/design-system" element={<DesignSystem />} />
       </Routes>
     </AnimatePresence>
   );
