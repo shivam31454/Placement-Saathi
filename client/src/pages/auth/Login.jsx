@@ -80,15 +80,8 @@ const Login = () => {
                         />
 
                         <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 ml-1">
-                                    Password
-                                </label>
-                                <Link to="/forgot-password" className="text-xs font-semibold text-primary-600 hover:text-primary-500 dark:text-primary-400">
-                                    Forgot Password?
-                                </Link>
-                            </div>
                             <Input
+                                label="Password"
                                 type={showPassword ? 'text' : 'password'}
                                 placeholder="••••••••"
                                 name="password"

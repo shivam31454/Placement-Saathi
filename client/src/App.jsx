@@ -22,7 +22,7 @@ const LandingPage = lazy(() => import('./pages/LandingPage'));
 const DesignSystem = lazy(() => import('./pages/DesignSystem'));
 
 const AIChatWidget = lazy(() => import('./components/chat/AIChatWidget'));
-const ThemeToggle = lazy(() => import('./components/ui/ThemeToggle'));
+const StudentLayout = lazy(() => import('./components/layout/StudentLayout'));
 
 // Admin Components
 const AdminLayout = lazy(() => import('./components/AdminLayout'));
@@ -42,7 +42,6 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    // specific redirect based on role
     if (user?.role === 'admin') {
       return <Navigate to="/admin/dashboard" replace />;
     }
@@ -51,8 +50,6 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
   return children;
 };
-
-
 
 function App() {
   const { loadUser } = useAuthStore();
@@ -80,20 +77,12 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        {/* Student Routes */}
+        {/* Student Routes with their own layout until Step 4 migration */}
         <Route
           path="/dashboard"
           element={
             <ProtectedRoute allowedRoles={['student']}>
               <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/test/:id/instructions"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <TestInstructions />
             </ProtectedRoute>
           }
         />
@@ -106,30 +95,6 @@ function App() {
           }
         />
         <Route
-          path="/test/result/:id"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <TestResult />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/scan-resume"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <ResumeScan />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/experiences"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <InterviewExperiences />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/mock-interview"
           element={
             <ProtectedRoute allowedRoles={['student']}>
@@ -138,31 +103,23 @@ function App() {
           }
         />
 
-        {/* Learning & Practice Routes */}
+        {/* Student & Learning Routes wrapped in StudentLayout (pages without own navbar) */}
         <Route
-          path="/learning"
           element={
             <ProtectedRoute allowedRoles={['student']}>
-              <LearningDashboard />
+              <StudentLayout />
             </ProtectedRoute>
           }
-        />
-        <Route
-          path="/learning/:subjectId"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <SubjectView />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/practice/:topicId"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <PracticeArena />
-            </ProtectedRoute>
-          }
-        />
+        >
+          <Route path="/test/:id/instructions" element={<TestInstructions />} />
+          <Route path="/test/result/:id" element={<TestResult />} />
+          <Route path="/scan-resume" element={<ResumeScan />} />
+          <Route path="/roadmap" element={<StudyRoadmap />} />
+          <Route path="/experiences" element={<InterviewExperiences />} />
+          <Route path="/learning" element={<LearningDashboard />} />
+          <Route path="/learning/:subjectId" element={<SubjectView />} />
+          <Route path="/practice/:topicId" element={<PracticeArena />} />
+        </Route>
 
         {/* Admin Routes */}
         <Route
@@ -180,23 +137,11 @@ function App() {
           <Route path="add-test" element={<AddTest />} />
         </Route>
 
-        {/* Landing Page */}
+        {/* Public & Design System Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/design-system" element={<DesignSystem />} />
       </Routes>
     </AnimatePresence>
-  );
-}
-
-function GlobalOverlays() {
-  const location = useLocation();
-  const isLanding = location.pathname === '/';
-
-  return (
-    <>
-      <AIChatWidget />
-      {!isLanding && <ThemeToggle />}
-    </>
   );
 }
 
@@ -205,7 +150,7 @@ function AppWrapper() {
     <Router>
       <Suspense fallback={<LoadingSpinner />}>
         <App />
-        <GlobalOverlays />
+        <AIChatWidget />
       </Suspense>
     </Router>
   );

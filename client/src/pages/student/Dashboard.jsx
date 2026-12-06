@@ -559,6 +559,7 @@ const Dashboard = () => {
                 <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     <QuickActionCard
                         to="/scan-resume"
+                        dataTour="scan-resume"
                         icon={FileText}
                         title="ATS Resume Scanner"
                         desc="Check your resume score."
@@ -577,6 +578,7 @@ const Dashboard = () => {
                     />
                     <QuickActionCard
                         to="/mock-interview"
+                        dataTour="mock-interview"
                         icon={Bot}
                         title="AI Mock Interview"
                         desc="Practice with AI voice."
@@ -586,6 +588,7 @@ const Dashboard = () => {
                     />
                     <QuickActionCard
                         to="/learning"
+                        dataTour="learning"
                         icon={BookOpen}
                         title="Structured Learning"
                         desc="Master CS subjects."
@@ -735,7 +738,7 @@ const Dashboard = () => {
                     <div className="lg:col-span-1">
                         <div className="flex justify-between items-center mb-4">
                             <h2 className="text-xl font-bold text-slate-800 dark:text-white">Recommended Tests</h2>
-                            <Link to="/practice" className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline">View All</Link>
+                            <Link to="/learning" className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline">View All</Link>
                         </div>
                         <div className="space-y-4">
                             {tests.slice(0, 3).map(test => (
@@ -780,8 +783,8 @@ const StatCard = ({ icon: Icon, label, value, color, bg }) => (
     </div>
 );
 
-const QuickActionCard = ({ to, icon: Icon, title, desc, color, bg, gradient }) => (
-    <Link to={to}>
+const QuickActionCard = ({ to, dataTour, icon: Icon, title, desc, color, bg, gradient }) => (
+    <Link to={to} data-tour={dataTour}>
         <motion.div
             whileHover={{ y: -5, scale: 1.02 }}
             className={`glass-card bg-white dark:bg-slate-800 p-6 rounded-2xl relative overflow-hidden group h-full flex items-center gap-5`}

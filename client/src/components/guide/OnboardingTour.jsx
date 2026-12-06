@@ -1,177 +1,175 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowRight, Check } from 'lucide-react';
 import Button from '../ui/Button';
 
 const steps = [
-    {
-        target: 'body', // General welcome
-        title: "Welcome to Placement Saathi! 🎓",
-        content: "Let's take a quick tour to help you get started with your placement preparation.",
-        position: 'center'
-    },
-    {
-        target: 'a[href="/mock-interview"]', // Should match the link to mock interview
-        title: "AI Mock Interviews 🤖",
-        content: "Practice with our realistic 3D AI interviewer here. Get instant feedback on your answers.",
-        position: 'bottom'
-    },
-    {
-        target: 'a[href="/practice"]', // Recommended tests view all link
-        title: "Mock Tests & Practice 📝",
-        content: "Take time-bound tests and practice coding problems to build your confidence.",
-        position: 'left' // Adjust based on layout
-    },
-    {
-        target: 'a[href="/scan-resume"]', // Resume scanner card
-        title: "ATS Resume Scanner 📄",
-        content: "Check if your resume is ATS-friendly and get improvement tips instantly.",
-        position: 'top'
-    },
-    {
-        target: 'button:has(.bell)', // Notification bell (approximation)
-        title: "Stay Updated 🔔",
-        content: "Check here for new tests, results, and study reminders.",
-        position: 'bottom-right'
-    }
+  {
+    target: 'body',
+    title: 'Welcome to Placement Saathi',
+    content:
+      'Take a quick tour of your workspace to see where mock interviews, practice modules, and resume checks live.',
+  },
+  {
+    target: '[data-tour="mock-interview"]',
+    title: 'AI mock interviews',
+    content:
+      'Practice spoken and typed interviews with follow-up questions and session recording.',
+  },
+  {
+    target: '[data-tour="learning"]',
+    title: 'Learning and practice',
+    content:
+      'Read structured notes across DBMS, OS, CN, and DSA, then test yourself with practice sets.',
+  },
+  {
+    target: '[data-tour="scan-resume"]',
+    title: 'ATS resume scanner',
+    content:
+      'Upload your PDF resume and compare it against a job description to spot missing keywords.',
+  },
 ];
 
 const OnboardingTour = ({ onComplete }) => {
-    const [currentStep, setCurrentStep] = useState(0);
-    const [isVisible, setIsVisible] = useState(true);
-    const [targetRect, setTargetRect] = useState(null);
+  const [currentStep, setCurrentStep] = useState(0);
+  const [isVisible, setIsVisible] = useState(true);
+  const [targetRect, setTargetRect] = useState(null);
 
-    useEffect(() => {
-        const step = steps[currentStep];
-        if (step.target === 'body') {
-            setTargetRect(null);
-            return;
-        }
+  useEffect(() => {
+    const step = steps[currentStep];
+    const frameId = window.requestAnimationFrame(() => {
+      if (step.target === 'body') {
+        setTargetRect(null);
+        return;
+      }
 
-        // Find target element
-        const element = document.querySelector(step.target);
-        if (element) {
-            const rect = element.getBoundingClientRect();
-            setTargetRect({
-                top: rect.top + window.scrollY,
-                left: rect.left + window.scrollX,
-                width: rect.width,
-                height: rect.height,
-            });
-            // Scroll to element
-            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else {
-            // If element not found, skip step (fallback)
-            // setTimeout(() => handleNext(), 100); 
-            // Better behavior: Just show centered if element missing
-            setTargetRect(null);
-        }
-    }, [currentStep]);
+      const element = document.querySelector(step.target);
+      if (element) {
+        const rect = element.getBoundingClientRect();
+        setTargetRect({
+          top: rect.top + window.scrollY,
+          left: rect.left + window.scrollX,
+          width: rect.width,
+          height: rect.height,
+        });
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        setTargetRect(null);
+      }
+    });
 
-    const handleNext = () => {
-        if (currentStep < steps.length - 1) {
-            setCurrentStep(currentStep + 1);
-        } else {
-            handleComplete();
-        }
-    };
+    return () => window.cancelAnimationFrame(frameId);
+  }, [currentStep]);
 
-    const handleComplete = () => {
-        setIsVisible(false);
-        localStorage.setItem('onboarding_completed', 'true');
-        if (onComplete) onComplete();
-    };
+  const handleComplete = () => {
+    setIsVisible(false);
+    localStorage.setItem('onboarding_completed', 'true');
+    if (onComplete) onComplete();
+  };
 
-    if (!isVisible) return null;
+  const handleNext = () => {
+    if (currentStep < steps.length - 1) {
+      setCurrentStep((prev) => prev + 1);
+    } else {
+      handleComplete();
+    }
+  };
 
-    return (
-        <AnimatePresence>
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[100] overflow-hidden"
-            >
-                {/* Backdrop with cutout effect using SVG mask or simple overlay */}
-                {/* Simple overlay approach for ease */}
-                <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+  if (!isVisible) return null;
 
-                {/* Spotlight Highlight */}
-                {targetRect && (
-                    <motion.div
-                        layoutId="spotlight"
-                        initial={false}
-                        transition={{ duration: 0.3 }}
-                        style={{
-                            position: 'absolute',
-                            top: targetRect.top - 4,
-                            left: targetRect.left - 4,
-                            width: targetRect.width + 8,
-                            height: targetRect.height + 8,
-                            borderRadius: '12px',
-                            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.6)',
-                            zIndex: 10
-                        }}
-                        className="pointer-events-none border-2 border-primary-500 animate-pulse"
-                    />
-                )}
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Workspace onboarding tour"
+      className="ide-app fixed inset-0 z-[100] overflow-hidden"
+    >
+      <div className="absolute inset-0 bg-canvas/75" aria-hidden="true" />
 
-                {/* Dialog Box */}
-                <motion.div
-                    key={currentStep}
-                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.3 }}
-                    style={{
-                        position: 'absolute',
-                        ...(targetRect
-                            ? {
-                                top: Math.min(window.innerHeight - 300, Math.max(20, targetRect.top + targetRect.height + 20)),
-                                left: Math.max(20, Math.min(window.innerWidth - 340, targetRect.left))
-                            }
-                            : { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
-                        )
-                    }}
-                    className={`bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-2xl w-[320px] max-w-[90vw] z-50 border border-slate-200 dark:border-slate-700 ${!targetRect && '-translate-x-1/2 -translate-y-1/2'}`}
-                >
-                    <div className="flex justify-between items-start mb-4">
-                        <div className="flex gap-2">
-                            {/* Progress Dots */}
-                            <div className="flex gap-1 mt-1">
-                                {steps.map((_, i) => (
-                                    <div
-                                        key={i}
-                                        className={`w-2 h-2 rounded-full transition-colors ${i === currentStep ? 'bg-primary-600' : 'bg-slate-300 dark:bg-slate-600'}`}
-                                    />
-                                ))}
-                            </div>
-                        </div>
-                        <button onClick={handleComplete} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
-                            <X className="w-5 h-5" />
-                        </button>
-                    </div>
+      {targetRect && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: targetRect.top - 4,
+            left: targetRect.left - 4,
+            width: targetRect.width + 8,
+            height: targetRect.height + 8,
+            borderRadius: '12px',
+            boxShadow: '0 0 0 9999px rgba(14, 18, 32, 0.72)',
+            zIndex: 10,
+          }}
+          className="pointer-events-none border-2 border-accent"
+        />
+      )}
 
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
-                        {steps[currentStep].title}
-                    </h3>
-                    <p className="text-slate-600 dark:text-slate-300 mb-6 text-sm leading-relaxed">
-                        {steps[currentStep].content}
-                    </p>
+      <div
+        style={{
+          position: 'absolute',
+          ...(targetRect
+            ? {
+                top: Math.min(
+                  window.innerHeight - 260,
+                  Math.max(16, targetRect.top + targetRect.height + 16)
+                ),
+                left: Math.max(16, Math.min(window.innerWidth - 340, targetRect.left)),
+              }
+            : { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }),
+        }}
+        className="w-[320px] max-w-[90vw] z-50 bg-panel text-ink border border-line rounded-xl shadow-window overflow-hidden"
+      >
+        <div className="px-3.5 py-2.5 bg-panel-2 border-b border-line flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-line" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-line" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-line" aria-hidden="true" />
+            <span className="ml-2 font-mono text-xs text-muted">onboarding.tour</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleComplete}
+            aria-label="Close onboarding tour"
+            className="p-1 rounded text-muted hover:text-ink hover:bg-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
 
-                    <div className="flex justify-between items-center">
-                        <span className="text-xs text-slate-400 font-medium">
-                            Step {currentStep + 1} of {steps.length}
-                        </span>
-                        <Button onClick={handleNext} size="sm" className="shadow-lg shadow-primary-500/20">
-                            {currentStep === steps.length - 1 ? 'Finish' : 'Next'}
-                            {currentStep === steps.length - 1 ? <Check className="ml-1 w-4 h-4" /> : <ArrowRight className="ml-1 w-4 h-4" />}
-                        </Button>
-                    </div>
-                </motion.div>
-            </motion.div>
-        </AnimatePresence>
-    );
+        <div className="p-5">
+          <div className="flex items-center gap-1.5 mb-3" aria-hidden="true">
+            {steps.map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 rounded-full transition-colors ${
+                  i === currentStep ? 'w-5 bg-accent' : 'w-2 bg-line'
+                }`}
+              />
+            ))}
+          </div>
+
+          <h3 className="font-sans text-lg font-bold text-ink mb-1.5">
+            {steps[currentStep].title}
+          </h3>
+          <p className="font-sans text-sm text-muted leading-relaxed mb-5">
+            {steps[currentStep].content}
+          </p>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-mono text-xs text-muted">
+              step {currentStep + 1} / {steps.length}
+            </span>
+            <Button onClick={handleNext} size="sm">
+              {currentStep === steps.length - 1 ? 'Finish' : 'Next'}
+              {currentStep === steps.length - 1 ? (
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default OnboardingTour;
