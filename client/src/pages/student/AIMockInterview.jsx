@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { Component, Suspense, lazy, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -7,6 +7,7 @@ import {
   Mic,
   MicOff,
   Play,
+  RotateCcw,
   Send,
   Square,
 } from 'lucide-react';
@@ -26,7 +27,14 @@ import {
 } from '../../components/ui';
 import useLipSync from '../../hooks/useLipSync';
 
-const InterviewerAvatar = lazy(() => import('../../components/interview/InterviewerAvatar'));
+const InterviewerAvatar = lazy(() =>
+  import('../../components/interview/InterviewerAvatar').then((mod) => {
+    if (import.meta.env.DEV) {
+      console.info('[DIAG 1] Lazy chunk InterviewerAvatar resolved');
+    }
+    return mod;
+  })
+);
 
 const VIEW_MODE_KEY = 'mock_view_mode';
 
@@ -34,6 +42,55 @@ const getInitialViewMode = () => {
   if (typeof window === 'undefined') return '3d';
   return localStorage.getItem(VIEW_MODE_KEY) === 'simple' ? 'simple' : '3d';
 };
+
+class LazyAvatarBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('[AIMockInterview] Failed to load 3D avatar chunk:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
+          <div
+            className={`w-28 h-28 rounded-full border-2 bg-panel-2 flex items-center justify-center transition-colors ${this.props.ringClass}`}
+          >
+            <span className="font-mono text-3xl font-bold text-ink">
+              {this.props.name.charAt(0)}
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <span className="font-mono text-[11px] text-muted">
+              3d unavailable, using simple view
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={RotateCcw}
+              onClick={() => {
+                this.setState({ hasError: false });
+                this.props.onRetry?.();
+              }}
+            >
+              Retry
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const PERSONAS = [
   {
@@ -77,11 +134,13 @@ const AIMockInterview = () => {
   const [sessionStartMs, setSessionStartMs] = useState(null);
   const [viewMode, setViewMode] = useState(getInitialViewMode);
   const [isGreeting, setIsGreeting] = useState(false);
+  const [avatarRetryKey, setAvatarRetryKey] = useState(0);
 
   const lipSync = useLipSync();
   const lipSyncDriveUtterance = lipSync.driveFromUtterance;
   const lipSyncStop = lipSync.stop;
   const greetingTimerRef = useRef(null);
+  const micDeniedRef = useRef(false);
 
   const isStartedRef = useRef(false);
   const isSpeakingRef = useRef(false);
@@ -155,7 +214,12 @@ const AIMockInterview = () => {
       };
 
       recognitionRef.current.onend = () => {
-        if (isStartedRef.current && !isSpeakingRef.current && !isLoadingRef.current) {
+        if (
+          isStartedRef.current &&
+          !isSpeakingRef.current &&
+          !isLoadingRef.current &&
+          !micDeniedRef.current
+        ) {
           try {
             recognitionRef.current.start();
           } catch {
@@ -169,6 +233,7 @@ const AIMockInterview = () => {
       recognitionRef.current.onerror = (event) => {
         console.error('Speech recognition error', event.error);
         if (event.error === 'not-allowed') {
+          micDeniedRef.current = true;
           setMicError('Microphone permission denied.');
           setIsListening(false);
         }
@@ -416,6 +481,7 @@ const AIMockInterview = () => {
 
     if (!isListening) {
       try {
+        micDeniedRef.current = false;
         if (!inputText) setInputText('');
         recognitionRef.current.start();
         setIsListening(true);
@@ -453,7 +519,7 @@ const AIMockInterview = () => {
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Minimal Studio Top Row */}
-      <header aria-label="Studio topbar" className="sticky top-0 z-40 min-h-[60px] bg-[var(--bg)] border-b border-line px-4 sm:px-6 pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-3">
+      <header aria-label="Studio topbar" className="sticky top-0 z-40 min-h-[48px] bg-[var(--bg)] border-b border-line px-4 sm:px-6 pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             to="/dashboard"
@@ -478,7 +544,7 @@ const AIMockInterview = () => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-content w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
+      <main className="flex-1 max-w-content w-full mx-auto px-4 sm:px-6 py-4 lg:py-2.5 flex flex-col gap-3">
         {permissionError && (
           <div
             role="alert"
@@ -540,7 +606,7 @@ const AIMockInterview = () => {
               <Window
                 filename="interview.stage"
                 className="flex-1 flex flex-col"
-                bodyClassName="flex-1 flex flex-col items-center justify-between py-5 px-4 sm:px-6 text-center gap-4"
+                bodyClassName="flex-1 flex flex-col items-center justify-between py-2.5 px-4 sm:px-5 text-center gap-2"
                 headerRight={
                   <Badge variant={stageState.badge}>{stageState.label}</Badge>
                 }
@@ -583,24 +649,36 @@ const AIMockInterview = () => {
 
                 <div className="w-full flex-1 flex flex-col items-center justify-center">
                   {viewMode === '3d' ? (
-                    <div className="w-full max-w-[440px] aspect-[4/3] min-h-[250px] sm:min-h-[300px]">
-                      <Suspense
-                        fallback={
-                          <div className={`w-full h-full rounded-xl border-2 bg-panel-2 p-4 flex flex-col items-center justify-center gap-3 ${stageState.ring}`}>
-                            <Skeleton className="w-32 h-32 rounded-full" />
-                            <Skeleton className="w-40 h-4" />
-                          </div>
-                        }
-                      >
-                        <InterviewerAvatar
-                          personaId={activePersona.id}
+                    <div className="relative w-full aspect-[4/5] max-h-[70vh] lg:aspect-auto lg:max-h-none lg:h-[526px]">
+                      <div className="absolute inset-0">
+                        <LazyAvatarBoundary
                           name={activePersona.name}
-                          stateMode={stageState.mode}
-                          isGreeting={isGreeting}
-                          lipSync={lipSync}
                           ringClass={stageState.ring}
-                        />
-                      </Suspense>
+                          onRetry={() => setAvatarRetryKey((k) => k + 1)}
+                        >
+                          <Suspense
+                            fallback={
+                              <div
+                                data-avatar-skeleton="true"
+                                className={`w-full h-full rounded-xl border-2 bg-panel-2 p-4 flex flex-col items-center justify-center gap-3 ${stageState.ring}`}
+                              >
+                                <Skeleton className="w-32 h-32 rounded-full" />
+                                <Skeleton className="w-40 h-4" />
+                              </div>
+                            }
+                          >
+                            <InterviewerAvatar
+                              key={avatarRetryKey}
+                              personaId={activePersona.id}
+                              name={activePersona.name}
+                              stateMode={stageState.mode}
+                              isGreeting={isGreeting}
+                              lipSync={lipSync}
+                              ringClass={stageState.ring}
+                            />
+                          </Suspense>
+                        </LazyAvatarBoundary>
+                      </div>
                     </div>
                   ) : (
                     <div
@@ -613,27 +691,28 @@ const AIMockInterview = () => {
                   )}
                 </div>
 
-                <div className="w-full flex flex-col items-center">
-                  <h2 className="font-sans text-xl sm:text-2xl font-bold text-ink">
-                    {activePersona.name}
-                  </h2>
-                  <p className="font-mono text-xs text-muted mt-1 mb-3">
-                    {activePersona.role} · {stageState.label}
-                  </p>
+                <div className="w-full flex flex-col items-center lg:flex-row lg:items-center lg:justify-between gap-2 text-center lg:text-left">
+                  <div className="flex flex-col lg:flex-row lg:items-baseline lg:gap-2.5">
+                    <h2 className="font-sans text-lg sm:text-xl font-bold text-ink">
+                      {activePersona.name}
+                    </h2>
+                    <p className="font-mono text-xs text-muted">
+                      {activePersona.role} · {stageState.label}
+                    </p>
+                  </div>
 
                   <div
-                    className={`ide-stage-wave ${stageState.waveClass}`}
+                    className={`ide-stage-wave ${stageState.waveClass} shrink-0`}
                     aria-hidden="true"
                   >
                     {Array.from({ length: WAVE_BAR_COUNT }).map((_, i) => (
                       <span key={i} />
                     ))}
                   </div>
-
-                  <p className="font-mono text-xs text-muted mt-4 max-w-sm">
-                    Speak naturally or type in the transcript panel. Five seconds of silence submits your spoken answer automatically.
-                  </p>
                 </div>
+                <p className="font-mono text-[11px] text-muted max-w-sm lg:hidden">
+                  Speak naturally or type in the transcript panel. Five seconds of silence submits your spoken answer automatically.
+                </p>
               </Window>
             )}
           </div>

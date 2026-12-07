@@ -1,10 +1,11 @@
-import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Skeleton } from '../ui';
+import { RotateCcw } from 'lucide-react';
+import { Button, Skeleton } from '../ui';
 import { VISEME_KEYS } from '../../hooks/useLipSync';
 
 const MODEL_PATHS = {
@@ -26,9 +27,148 @@ const VISEME_GAIN = {
   nn: 0.7,
 };
 
-const FRAME_HEIGHT_M = 0.505;
-const MIN_FRAME_WIDTH_M = 0.44;
+// Quick-tuning camera constants for head-and-shoulders framing:
+// - FRAMING_HEAD_MULTIPLIER: controls visible vertical height (multiples of head height) and, with CAMERA_FOV_DEG, camera distance
+// - EYE_LINE_FROM_TOP: controls vertical eye placement (fraction from top of the stage, shifting the lookAt target)
+// - CAMERA_FOV_DEG: vertical field of view in degrees (tighter FOV flattens perspective and increases camera distance)
+const FRAMING_HEAD_MULTIPLIER = 2.7;
+const EYE_LINE_FROM_TOP = 0.32;
 const CAMERA_FOV_DEG = 32;
+const LOAD_TIMEOUT_MS = 8000;
+const DEFAULT_MODEL_HEIGHT_M = 1.7;
+
+function readNonSkinnedHeight(root) {
+  const box = new THREE.Box3();
+  const temp = new THREE.Box3();
+  root.traverse((child) => {
+    if (child.isMesh && !child.isSkinnedMesh && child.geometry) {
+      child.geometry.computeBoundingBox();
+      if (child.geometry.boundingBox) {
+        temp.copy(child.geometry.boundingBox).applyMatrix4(child.matrixWorld);
+        box.union(temp);
+      }
+    }
+  });
+  if (!box.isEmpty()) {
+    return Math.max(0.5, box.max.y - box.min.y);
+  }
+  return DEFAULT_MODEL_HEIGHT_M;
+}
+
+function isDebugCamEnabled() {
+  return (
+    import.meta.env.DEV &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('debugCam') === '1'
+  );
+}
+
+/**
+ * Frames the character head-and-shoulders cleanly using bone world positions
+ * (never relying on Box3.setFromObject for skinned meshes).
+ */
+function frameHeadAndShoulders(root, camera, size) {
+  if (!root || !camera) return null;
+  root.updateMatrixWorld(true);
+
+  const headBone = root.getObjectByName('Head');
+  const neckBone = root.getObjectByName('Bip01_Neck') || root.getObjectByName('Neck');
+  const pelvisBone = root.getObjectByName('Bip01_Pelvis') || root.getObjectByName('Pelvis');
+  const leftFootBone = root.getObjectByName('Bip01_L_Foot') || root.getObjectByName('LeftFoot');
+  const rightFootBone = root.getObjectByName('Bip01_R_Foot') || root.getObjectByName('RightFoot');
+  const leftEyeBone = root.getObjectByName('Bip01_LEye');
+  const rightEyeBone = root.getObjectByName('Bip01_REye');
+  const leftShoulderBone = root.getObjectByName('Bip01_L_UpperArm');
+  const rightShoulderBone = root.getObjectByName('Bip01_R_UpperArm');
+
+  const headWorld = headBone
+    ? headBone.getWorldPosition(new THREE.Vector3())
+    : null;
+  const neckWorld = neckBone
+    ? neckBone.getWorldPosition(new THREE.Vector3())
+    : null;
+  const pelvisWorld = pelvisBone
+    ? pelvisBone.getWorldPosition(new THREE.Vector3())
+    : null;
+
+  let modelHeight = DEFAULT_MODEL_HEIGHT_M;
+  if (headWorld && (leftFootBone || rightFootBone)) {
+    const footPos = (leftFootBone || rightFootBone).getWorldPosition(new THREE.Vector3());
+    // Head bone sits at skull base (~88% of total stature; ankle bone sits ~5.5% above sole)
+    modelHeight = Math.max(0.8, (headWorld.y - footPos.y) / 0.82);
+  } else if (!headWorld && !neckWorld) {
+    modelHeight = readNonSkinnedHeight(root);
+  }
+
+  // Head position: Head bone -> Neck bone -> 87% of model height
+  const anchorHead = headWorld
+    ? headWorld.clone()
+    : neckWorld
+    ? neckWorld.clone().add(new THREE.Vector3(0, modelHeight * 0.038, 0))
+    : new THREE.Vector3(0, modelHeight * 0.87, 0);
+
+  // Determine exact eye level for straight-ahead camera elevation
+  let eyePos;
+  if (leftEyeBone && rightEyeBone) {
+    const le = leftEyeBone.getWorldPosition(new THREE.Vector3());
+    const re = rightEyeBone.getWorldPosition(new THREE.Vector3());
+    eyePos = le.add(re).multiplyScalar(0.5);
+  } else {
+    eyePos = anchorHead.clone().add(new THREE.Vector3(0, modelHeight * 0.048, 0));
+  }
+
+  // Head-to-pelvis distance & anthropometry-scaled head height (~13% of stature)
+  const headToPelvis = pelvisWorld
+    ? Math.max(modelHeight * 0.25, anchorHead.y - pelvisWorld.y)
+    : modelHeight * 0.38;
+  const headHeight = THREE.MathUtils.clamp(headToPelvis * 0.35, 0.18, 0.28);
+
+  // Shoulder span guard so narrow portrait viewports (e.g. 360px phone) never crop shoulders
+  let minShoulderSpan = modelHeight * 0.29;
+  if (leftShoulderBone && rightShoulderBone) {
+    const ls = leftShoulderBone.getWorldPosition(new THREE.Vector3());
+    const rs = rightShoulderBone.getWorldPosition(new THREE.Vector3());
+    minShoulderSpan = Math.max(minShoulderSpan, ls.distanceTo(rs) * 1.38);
+  }
+
+  const width = Math.max(1, size?.width || 1);
+  const height = Math.max(1, size?.height || 1);
+  const aspect = Math.max(0.45, width / height);
+  const halfV = Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV_DEG / 2));
+
+  // Distance derived from FRAMING_HEAD_MULTIPLIER * headHeight, expanded for narrow aspects so shoulders stay unclipped
+  const visibleHeight = Math.max(
+    headHeight * FRAMING_HEAD_MULTIPLIER,
+    minShoulderSpan / aspect
+  );
+  const distance = visibleHeight / (2 * halfV);
+
+  // Place camera target below eye level so eyes align at EYE_LINE_FROM_TOP (~32% from top)
+  const target = new THREE.Vector3(
+    anchorHead.x,
+    eyePos.y - (0.5 - EYE_LINE_FROM_TOP) * visibleHeight,
+    anchorHead.z
+  );
+
+  camera.fov = CAMERA_FOV_DEG;
+  camera.aspect = aspect;
+  camera.near = Math.max(0.02, modelHeight * 0.03);
+  camera.far = Math.max(10, distance + modelHeight * 4);
+  camera.position.set(anchorHead.x, eyePos.y, anchorHead.z + distance);
+  camera.lookAt(target);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+
+  return {
+    target,
+    eyePos,
+    headWorld: anchorHead,
+    neckWorld,
+    visibleHeight,
+    distance,
+    aspect,
+  };
+}
 
 function hasWebGLSupport() {
   if (typeof window === 'undefined') return false;
@@ -125,65 +265,7 @@ function refineMaterial(mesh, source) {
   return material;
 }
 
-function findFaceCenter(root, faceMeshes) {
-  const box = new THREE.Box3();
-  const vertex = new THREE.Vector3();
-
-  for (const mesh of faceMeshes) {
-    const pos = mesh.geometry?.getAttribute('position');
-    const blinkIdx = mesh.morphTargetDictionary?.eyeBlinkLeft ?? -1;
-    const blinkDelta = mesh.geometry?.morphAttributes?.position?.[blinkIdx];
-    const jawIdx = mesh.morphTargetDictionary?.jawOpen ?? -1;
-    const jawDelta = mesh.geometry?.morphAttributes?.position?.[jawIdx];
-    const morphs = [blinkDelta, jawDelta].filter(Boolean);
-    if (!pos || !morphs.length) continue;
-
-    for (let i = 0; i < pos.count; i += 1) {
-      let moved = false;
-      for (const delta of morphs) {
-        if (
-          Math.abs(delta.getX(i)) + Math.abs(delta.getY(i)) + Math.abs(delta.getZ(i)) >
-          1e-4
-        ) {
-          moved = true;
-          break;
-        }
-      }
-      if (moved) {
-        vertex.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
-        box.expandByPoint(vertex);
-      }
-    }
-  }
-
-  if (!box.isEmpty()) return box.getCenter(new THREE.Vector3());
-
-  const head = root.getObjectByName('Head');
-  if (head) return head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.05, 0));
-
-  const whole = new THREE.Box3().setFromObject(root);
-  const center = whole.getCenter(new THREE.Vector3());
-  return new THREE.Vector3(center.x, whole.max.y - 0.18, center.z);
-}
-
-function applyCameraFraming(camera, face, width, height) {
-  if (!camera || !face) return;
-  const aspect = Math.max(0.5, width / Math.max(1, height));
-  const halfV = Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV_DEG / 2));
-  const requiredH = Math.max(FRAME_HEIGHT_M, MIN_FRAME_WIDTH_M / aspect);
-  const distance = requiredH / 2 / halfV;
-
-  const eyeY = face.y + 0.025;
-  const lookAtY = eyeY - 0.085;
-
-  camera.fov = CAMERA_FOV_DEG;
-  camera.aspect = aspect;
-  camera.position.set(face.x, eyeY - 0.015, face.z + distance);
-  camera.lookAt(face.x, lookAtY, face.z);
-  camera.updateProjectionMatrix();
-}
-
-class AvatarErrorBoundary extends Component {
+export class AvatarErrorBoundary extends Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false };
@@ -193,30 +275,54 @@ class AvatarErrorBoundary extends Component {
     return { hasError: true };
   }
 
-  componentDidCatch() {
-    this.props.onError?.();
+  componentDidCatch(error) {
+    console.error('[InterviewerAvatar] Scene error caught by ErrorBoundary:', error);
+    this.props.onError?.(error);
   }
 
   render() {
-    if (this.state.hasError) return this.props.fallback || null;
+    if (this.state.hasError) {
+      return typeof this.props.fallback === 'function'
+        ? this.props.fallback(() => this.setState({ hasError: false }))
+        : this.props.fallback || null;
+    }
     return this.props.children;
   }
 }
 
 function AvatarStageScene({
   personaId,
+  retryCount,
   stateMode,
   isGreeting,
   lipSync,
   reducedMotion,
+  canvasReady,
   threeCtxRef,
   onReady,
+  onFirstFrame,
   onLoadError,
 }) {
   const size = useThree((state) => state.size);
   const mountGroupRef = useRef(null);
   const rigRef = useRef(null);
+  const firstFrameEmittedRef = useRef(false);
   const [faceCenterPos, setFaceCenterPos] = useState([0, 1.55, 0]);
+  const [debugPoints, setDebugPoints] = useState(null);
+
+  const sizeRef = useRef({ width: size.width, height: size.height });
+  useEffect(() => {
+    sizeRef.current = { width: size.width, height: size.height };
+  }, [size.width, size.height]);
+
+  const onReadyRef = useRef(onReady);
+  const onFirstFrameRef = useRef(onFirstFrame);
+  const onLoadErrorRef = useRef(onLoadError);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+    onFirstFrameRef.current = onFirstFrame;
+    onLoadErrorRef.current = onLoadError;
+  }, [onReady, onFirstFrame, onLoadError]);
 
   const animRef = useRef({
     blinkAt: -1,
@@ -236,8 +342,9 @@ function AvatarStageScene({
     morphCurrent: {},
   });
 
-  // Self-contained RoomEnvironment (zero external HDR fetch)
+  // Self-contained RoomEnvironment (initialized deterministically once Canvas onCreated sets threeCtxRef)
   useEffect(() => {
+    if (!canvasReady) return undefined;
     const ctx = threeCtxRef.current;
     if (!ctx?.gl || !ctx?.scene) return undefined;
     const { gl, scene } = ctx;
@@ -250,108 +357,180 @@ function AvatarStageScene({
       envTarget.dispose();
       pmrem.dispose();
     };
-  }, [threeCtxRef]);
+  }, [canvasReady, threeCtxRef]);
 
-  // Load local meshopt-compressed GLB when personaId changes
+  // Load local meshopt-compressed GLB when personaId or retryCount changes (never on speaking/resize)
   useEffect(() => {
+    if (!canvasReady) return undefined;
     let cancelled = false;
+    firstFrameEmittedRef.current = false;
     const modelUrl = MODEL_PATHS[personaId] || MODEL_PATHS.female;
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-
-    let currentScene = null;
     const mountGroup = mountGroupRef.current;
+    let currentScene = null;
 
-    loader.load(
-      modelUrl,
-      (gltf) => {
-        if (cancelled) {
-          disposeObject(gltf.scene);
-          return;
+    const loadAvatar = async () => {
+      try {
+        if (import.meta.env.DEV) {
+          console.info(`[InterviewerAvatar] Requesting GLB: ${modelUrl} (persona=${personaId})`);
         }
 
-        const root = gltf.scene;
-        currentScene = root;
+        // Wait for inline Meshopt WASM decoder to finish instantiating cleanly
+        if (MeshoptDecoder.ready) {
+          await MeshoptDecoder.ready;
+        }
+        if (cancelled) return;
 
-        const faceMeshes = [];
-        const boneList = [];
-        const morphSet = new Set();
-
-        root.traverse((child) => {
-          if (child.isBone) boneList.push(child.name);
-          if (!child.isMesh) return;
-          child.frustumCulled = false;
-          if (child.morphTargetDictionary && child.morphTargetInfluences) {
-            faceMeshes.push(child);
-            Object.keys(child.morphTargetDictionary).forEach((k) => morphSet.add(k));
-          }
-          if (Array.isArray(child.material)) {
-            child.material = child.material.map((m) => refineMaterial(child, m));
-          } else if (child.material) {
-            child.material = refineMaterial(child, child.material);
-          }
-        });
-
-        root.updateMatrixWorld(true);
+        // Verify local file availability and binary glTF header (guards against SPA index.html rewrites)
+        const probeRes = await fetch(modelUrl);
+        if (!probeRes.ok) {
+          throw new Error(`Failed to fetch ${modelUrl}: HTTP ${probeRes.status}`);
+        }
+        const contentType = probeRes.headers.get('content-type') || '';
+        const arrayBuffer = await probeRes.arrayBuffer();
+        const headerMagic = String.fromCharCode(...new Uint8Array(arrayBuffer, 0, Math.min(4, arrayBuffer.byteLength)));
 
         if (import.meta.env.DEV) {
-          console.info(`[InterviewerAvatar] Loaded ${modelUrl}`, {
-            bones: boneList,
-            morphTargets: Array.from(morphSet),
-          });
+          console.info(
+            `[InterviewerAvatar] Fetched ${modelUrl} status=${probeRes.status} content-type=${contentType} bytes=${arrayBuffer.byteLength} magic=${JSON.stringify(headerMagic)}`
+          );
         }
 
-        const face = findFaceCenter(root, faceMeshes);
-
-        const captureBone = (name) => {
-          const bone = root.getObjectByName(name);
-          if (!bone) return null;
-          const parentQuat = new THREE.Quaternion();
-          if (bone.parent) {
-            bone.parent.getWorldQuaternion(parentQuat);
-          }
-          return {
-            bone,
-            baseQuat: bone.quaternion.clone(),
-            parentInvQuat: parentQuat.clone().invert(),
-          };
-        };
-
-        if (mountGroup) {
-          mountGroup.clear();
-          mountGroup.add(root);
+        if (headerMagic !== 'glTF') {
+          throw new Error(
+            `Invalid GLB header for ${modelUrl} (content-type: ${contentType}, header: ${JSON.stringify(headerMagic)})`
+          );
         }
 
-        rigRef.current = {
-          root,
-          face,
-          faceMeshes,
-          morphSet,
-          bones: {
-            head: captureBone('Head'),
-            neck: captureBone('Bip01_Neck'),
-            spine2: captureBone('Bip01_Spine2'),
-            leftEye: captureBone('Bip01_LEye'),
-            rightEye: captureBone('Bip01_REye'),
+        if (cancelled) return;
+
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        if (import.meta.env.DEV) {
+          console.info('[InterviewerAvatar] MeshoptDecoder registered on GLTFLoader, supported=', MeshoptDecoder.supported);
+        }
+
+        loader.parse(
+          arrayBuffer,
+          '/models/',
+          (gltf) => {
+            if (cancelled) {
+              disposeObject(gltf.scene);
+              return;
+            }
+            try {
+              const root = gltf.scene;
+              currentScene = root;
+
+              const faceMeshes = [];
+              const boneList = [];
+              const morphSet = new Set();
+
+              root.traverse((child) => {
+                if (child.isBone) boneList.push(child.name);
+                if (!child.isMesh) return;
+                child.frustumCulled = false;
+                if (child.morphTargetDictionary && child.morphTargetInfluences) {
+                  faceMeshes.push(child);
+                  Object.keys(child.morphTargetDictionary).forEach((k) => morphSet.add(k));
+                }
+                if (Array.isArray(child.material)) {
+                  child.material = child.material.map((m) => refineMaterial(child, m));
+                } else if (child.material) {
+                  child.material = refineMaterial(child, child.material);
+                }
+              });
+
+              root.updateMatrixWorld(true);
+
+              if (import.meta.env.DEV) {
+                console.info(`[InterviewerAvatar] GLTFLoader parsed ${modelUrl}`, {
+                  bones: boneList.length,
+                  morphTargets: morphSet.size,
+                });
+              }
+
+              const captureBone = (name) => {
+                const bone = root.getObjectByName(name);
+                if (!bone) return null;
+                const parentQuat = new THREE.Quaternion();
+                if (bone.parent) {
+                  bone.parent.getWorldQuaternion(parentQuat);
+                }
+                return {
+                  bone,
+                  baseQuat: bone.quaternion.clone(),
+                  parentInvQuat: parentQuat.clone().invert(),
+                };
+              };
+
+              if (mountGroup) {
+                mountGroup.clear();
+                mountGroup.add(root);
+              }
+              root.updateMatrixWorld(true);
+
+              const framed = frameHeadAndShoulders(
+                root,
+                threeCtxRef.current?.camera,
+                sizeRef.current
+              );
+              const faceLightCenter = framed?.eyePos || framed?.headWorld || new THREE.Vector3(0, 1.55, 0);
+
+              rigRef.current = {
+                root,
+                faceMeshes,
+                morphSet,
+                bones: {
+                  head: captureBone('Head'),
+                  neck: captureBone('Bip01_Neck'),
+                  spine2: captureBone('Bip01_Spine2'),
+                  leftEye: captureBone('Bip01_LEye'),
+                  rightEye: captureBone('Bip01_REye'),
+                },
+              };
+
+              setFaceCenterPos([faceLightCenter.x, faceLightCenter.y, faceLightCenter.z]);
+              if (isDebugCamEnabled() && framed) {
+                setDebugPoints({
+                  head: framed.headWorld?.toArray() || null,
+                  neck: framed.neckWorld?.toArray() || null,
+                });
+                const cam = threeCtxRef.current?.camera;
+                console.info('[InterviewerAvatar][debugCam]', {
+                  modelUrl,
+                  headWorld: framed.headWorld?.toArray(),
+                  neckWorld: framed.neckWorld?.toArray(),
+                  eyePos: framed.eyePos?.toArray(),
+                  target: framed.target?.toArray(),
+                  cameraPos: cam?.position?.toArray(),
+                  fov: cam?.fov,
+                  aspect: cam?.aspect,
+                });
+              } else {
+                setDebugPoints(null);
+              }
+              onReadyRef.current?.();
+            } catch (setupError) {
+              console.error(`[InterviewerAvatar] Scene setup failed for ${modelUrl}:`, setupError);
+              onLoadErrorRef.current?.(setupError);
+            }
           },
-        };
-
-        setFaceCenterPos([face.x, face.y, face.z]);
-        applyCameraFraming(
-          threeCtxRef.current?.camera,
-          face,
-          size.width,
-          size.height
+          (parseError) => {
+            if (!cancelled) {
+              console.error(`[InterviewerAvatar] GLTFLoader parse failed for ${modelUrl}:`, parseError);
+              onLoadErrorRef.current?.(parseError);
+            }
+          }
         );
-        onReady?.();
-      },
-      undefined,
-      (error) => {
+      } catch (err) {
         if (!cancelled) {
-          onLoadError?.(error);
+          console.error(`[InterviewerAvatar] Model load failed for ${modelUrl}:`, err);
+          onLoadErrorRef.current?.(err);
         }
       }
-    );
+    };
+
+    loadAvatar();
 
     return () => {
       cancelled = true;
@@ -361,14 +540,15 @@ function AvatarStageScene({
         disposeObject(currentScene);
       }
     };
-  }, [personaId, threeCtxRef, size.width, size.height, onReady, onLoadError]);
+  }, [personaId, retryCount, canvasReady, threeCtxRef]);
 
   // Responsive head-and-shoulders framing on container resize (360px / 768px / 1280px)
   useEffect(() => {
-    const face = rigRef.current?.face;
-    if (!face) return;
-    applyCameraFraming(threeCtxRef.current?.camera, face, size.width, size.height);
-  }, [threeCtxRef, size.width, size.height]);
+    const root = rigRef.current?.root;
+    const camera = threeCtxRef.current?.camera;
+    if (!root || !camera) return;
+    frameHeadAndShoulders(root, camera, { width: size.width, height: size.height });
+  }, [threeCtxRef, canvasReady, size.width, size.height]);
 
   const tempWorldAxis = useMemo(() => new THREE.Vector3(), []);
   const tempQuatYaw = useMemo(() => new THREE.Quaternion(), []);
@@ -379,6 +559,15 @@ function AvatarStageScene({
   useFrame((state, delta) => {
     const rig = rigRef.current;
     if (!rig) return;
+
+    if (!firstFrameEmittedRef.current) {
+      firstFrameEmittedRef.current = true;
+      if (import.meta.env.DEV) {
+        console.info('[InterviewerAvatar] First rendered frame executed with loaded rig');
+      }
+      onFirstFrameRef.current?.();
+    }
+
     const dt = Math.min(delta, 0.05);
     const dtMs = dt * 1000;
     const t = state.clock.elapsedTime;
@@ -454,7 +643,7 @@ function AvatarStageScene({
     setMorphSmooth('eyeBlinkLeft', blinkWeight, 0);
     setMorphSmooth('eyeBlinkRight', blinkWeight, 0);
 
-    // 3. State expressions (eased ~350-450ms; muted under prefers-reduced-motion)
+    // 3. State expressions (eased ~350-450ms; off under prefers-reduced-motion)
     const targetBrow = reducedMotion
       ? 0
       : stateMode === 'thinking'
@@ -574,7 +763,49 @@ function AvatarStageScene({
       />
       <ambientLight intensity={0.25} />
       <group ref={mountGroupRef} />
+      {isDebugCamEnabled() && debugPoints?.head && (
+        <mesh position={debugPoints.head} renderOrder={999}>
+          <sphereGeometry args={[0.015, 16, 16]} />
+          <meshBasicMaterial color="#00ffff" depthTest={false} />
+        </mesh>
+      )}
+      {isDebugCamEnabled() && debugPoints?.neck && (
+        <mesh position={debugPoints.neck} renderOrder={999}>
+          <sphereGeometry args={[0.015, 16, 16]} />
+          <meshBasicMaterial color="#facc15" depthTest={false} />
+        </mesh>
+      )}
     </>
+  );
+}
+
+export function MonogramFallback({ name = 'Sarah', ringClass = 'border-line', notice, onRetry }) {
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
+      <div
+        className={`w-28 h-28 rounded-full border-2 bg-panel-2 flex items-center justify-center transition-colors ${ringClass}`}
+      >
+        <span className="font-mono text-3xl font-bold text-ink">
+          {name.charAt(0)}
+        </span>
+      </div>
+      {notice && (
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <span className="font-mono text-[11px] text-muted">{notice}</span>
+          {onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={RotateCcw}
+              onClick={onRetry}
+            >
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -586,11 +817,22 @@ export default function InterviewerAvatar({
   lipSync,
   ringClass = 'border-line',
 }) {
-  const [webglOk] = useState(() => hasWebGLSupport());
-  const [statusInfo, setStatusInfo] = useState({ personaId, status: 'loading' });
-  const [isHidden, setIsHidden] = useState(
-    () => typeof document !== 'undefined' && document.hidden
-  );
+  const [webglOk] = useState(() => {
+    const ok = hasWebGLSupport();
+    if (!ok) console.error('[InterviewerAvatar] WebGL unavailable in this browser/context');
+    return ok;
+  });
+  const [retryCount, setRetryCount] = useState(0);
+  const [canvasReady, setCanvasReady] = useState(false);
+  const [statusInfo, setStatusInfo] = useState({
+    personaId,
+    retryCount: 0,
+    status: 'loading', // 'loading' | 'ready' | 'error'
+    firstFrame: false,
+  });
+
+  // Always start as 'always' (isHidden = false), then re-check after mount
+  const [isHidden, setIsHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -598,14 +840,20 @@ export default function InterviewerAvatar({
 
   const threeCtxRef = useRef(null);
   const contextLostCleanupRef = useRef(null);
+  const firstFrameRef = useRef(false);
+  const timeoutRef = useRef(null);
 
-  const loading = statusInfo.personaId !== personaId || statusInfo.status === 'loading';
-  const failed = statusInfo.personaId === personaId && statusInfo.status === 'error';
+  const isCurrentAttempt =
+    statusInfo.personaId === personaId && statusInfo.retryCount === retryCount;
+  const loading = !isCurrentAttempt || statusInfo.status === 'loading';
+  const failed = isCurrentAttempt && statusInfo.status === 'error';
+  const renderedFirstFrame = isCurrentAttempt && statusInfo.firstFrame;
 
   useEffect(() => {
-    const onVisibility = () => setIsHidden(document.hidden);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    const syncVisibility = () => setIsHidden(document.hidden);
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => document.removeEventListener('visibilitychange', syncVisibility);
   }, []);
 
   useEffect(() => {
@@ -615,6 +863,34 @@ export default function InterviewerAvatar({
     return () => media.removeEventListener('change', onChange);
   }, []);
 
+  // 8-second safety net: if model has not rendered its first frame, switch to simple fallback
+  useEffect(() => {
+    firstFrameRef.current = false;
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    if (!webglOk || failed || renderedFirstFrame) return undefined;
+    timeoutRef.current = setTimeout(() => {
+      if (firstFrameRef.current) return;
+      console.error(
+        `[InterviewerAvatar] Load timeout (${LOAD_TIMEOUT_MS}ms): avatar did not render first frame for persona=${personaId}`
+      );
+      setStatusInfo({
+        personaId,
+        retryCount,
+        status: 'error',
+        firstFrame: false,
+      });
+    }, LOAD_TIMEOUT_MS);
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+    };
+  }, [webglOk, failed, renderedFirstFrame, personaId, retryCount]);
+
   useEffect(() => {
     return () => {
       contextLostCleanupRef.current?.();
@@ -623,25 +899,59 @@ export default function InterviewerAvatar({
     };
   }, []);
 
-  const fallbackPortrait = (
-    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-      <div
-        className={`w-28 h-28 rounded-full border-2 bg-panel-2 flex items-center justify-center transition-colors ${ringClass}`}
-      >
-        <span className="font-mono text-3xl font-bold text-ink">
-          {name.charAt(0)}
-        </span>
-      </div>
-      <p className="font-mono text-[11px] text-muted mt-3">
-        3d unavailable · monogram mode
-      </p>
-    </div>
-  );
+  const handleReady = useCallback(() => {
+    if (import.meta.env.DEV) {
+      console.info(`[InterviewerAvatar] Skeleton hidden for persona=${personaId}`);
+    }
+    setStatusInfo((prev) => ({
+      personaId,
+      retryCount,
+      status: 'ready',
+      firstFrame: prev.personaId === personaId && prev.retryCount === retryCount ? prev.firstFrame : false,
+    }));
+  }, [personaId, retryCount]);
+
+  const handleFirstFrame = useCallback(() => {
+    firstFrameRef.current = true;
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    setStatusInfo((prev) => ({
+      personaId,
+      retryCount,
+      status: prev.status === 'error' ? 'error' : 'ready',
+      firstFrame: true,
+    }));
+  }, [personaId, retryCount]);
+
+  const handleLoadError = useCallback(() => {
+    setStatusInfo({
+      personaId,
+      retryCount,
+      status: 'error',
+      firstFrame: false,
+    });
+  }, [personaId, retryCount]);
+
+  const handleRetry = useCallback(() => {
+    setCanvasReady(false);
+    setRetryCount((c) => {
+      const next = c + 1;
+      setStatusInfo({ personaId, retryCount: next, status: 'loading', firstFrame: false });
+      return next;
+    });
+  }, [personaId]);
 
   if (!webglOk || failed) {
     return (
       <div className="w-full h-full flex items-center justify-center">
-        {fallbackPortrait}
+        <MonogramFallback
+          name={name}
+          ringClass={ringClass}
+          notice="3d unavailable, using simple view"
+          onRetry={webglOk ? handleRetry : undefined}
+        />
       </div>
     );
   }
@@ -651,17 +961,28 @@ export default function InterviewerAvatar({
       className={`relative w-full h-full rounded-xl overflow-hidden border-2 bg-panel-2 transition-colors ${ringClass}`}
     >
       {loading && (
-        <div className="absolute inset-0 z-10 p-4 flex flex-col items-center justify-center gap-3 bg-panel-2">
+        <div
+          data-avatar-skeleton="true"
+          className="absolute inset-0 z-10 p-4 flex flex-col items-center justify-center gap-3 bg-panel-2"
+        >
           <Skeleton className="w-32 h-32 rounded-full" />
           <Skeleton className="w-40 h-4" />
         </div>
       )}
 
       <AvatarErrorBoundary
-        fallback={fallbackPortrait}
-        onError={() => {
-          setStatusInfo({ personaId, status: 'error' });
-        }}
+        fallback={(resetBoundary) => (
+          <MonogramFallback
+            name={name}
+            ringClass={ringClass}
+            notice="3d unavailable, using simple view"
+            onRetry={() => {
+              resetBoundary();
+              handleRetry();
+            }}
+          />
+        )}
+        onError={handleLoadError}
       >
         <Canvas
           dpr={[1, 1.5]}
@@ -670,12 +991,23 @@ export default function InterviewerAvatar({
           camera={{ fov: CAMERA_FOV_DEG, near: 0.05, far: 10 }}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
           onCreated={({ gl, scene, camera }) => {
+            if (import.meta.env.DEV) {
+              const rect = gl.domElement.getBoundingClientRect();
+              console.info('[InterviewerAvatar] Canvas mounted', {
+                width: rect.width,
+                height: rect.height,
+              });
+            }
             threeCtxRef.current = { gl, scene, camera };
+            setCanvasReady(true);
+
             contextLostCleanupRef.current?.();
             const domEl = gl.domElement;
             const onLost = (e) => {
               e.preventDefault();
-              setStatusInfo({ personaId, status: 'error' });
+              if (!domEl.isConnected) return;
+              console.error('[InterviewerAvatar] WebGL context lost');
+              handleLoadError();
             };
             domEl.addEventListener('webglcontextlost', onLost);
             contextLostCleanupRef.current = () => domEl.removeEventListener('webglcontextlost', onLost);
@@ -687,13 +1019,16 @@ export default function InterviewerAvatar({
         >
           <AvatarStageScene
             personaId={personaId}
+            retryCount={retryCount}
             stateMode={stateMode === 'ready' ? 'listening' : stateMode}
             isGreeting={isGreeting}
             lipSync={lipSync}
             reducedMotion={reducedMotion}
+            canvasReady={canvasReady}
             threeCtxRef={threeCtxRef}
-            onReady={() => setStatusInfo({ personaId, status: 'ready' })}
-            onLoadError={() => setStatusInfo({ personaId, status: 'error' })}
+            onReady={handleReady}
+            onFirstFrame={handleFirstFrame}
+            onLoadError={handleLoadError}
           />
         </Canvas>
       </AvatarErrorBoundary>
