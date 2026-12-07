@@ -142,11 +142,58 @@
     text-transform: uppercase;
     color: var(--muted);
   }
+
+  /* Mock interview voice waveform */
+  .ide-stage-wave {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 40px;
+  }
+
+  .ide-stage-wave span {
+    display: block;
+    width: 4px;
+    height: 22%;
+    border-radius: 4px;
+    background-color: var(--line);
+    transition: background-color 150ms ease, height 150ms ease;
+  }
+
+  .ide-stage-wave.is-speaking span {
+    background-color: var(--cyan);
+    animation: ide-stage-pulse 1s ease-in-out infinite;
+  }
+
+  .ide-stage-wave.is-listening span {
+    background-color: var(--green);
+    animation: ide-stage-pulse 1.2s ease-in-out infinite;
+  }
+
+  .ide-stage-wave.is-thinking span {
+    background-color: var(--amber);
+    height: 40%;
+  }
+
+  .ide-stage-wave span:nth-child(2n) { animation-delay: 0.15s; }
+  .ide-stage-wave span:nth-child(3n) { animation-delay: 0.35s; }
+  .ide-stage-wave span:nth-child(5n) { animation-delay: 0.55s; }
+
+  @keyframes ide-stage-pulse {
+    50% { height: 100%; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .ide-stage-wave.is-speaking span,
+  .ide-stage-wave.is-listening span {
+    animation: none;
+    height: 60%;
   }
 
   *,
