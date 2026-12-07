@@ -21,7 +21,11 @@ export function EmptyState({
     >
       {Icon && (
         <div className="w-10 h-10 rounded-lg border border-line bg-panel-2 flex items-center justify-center text-accent mb-4">
-          <Icon className="w-5 h-5" aria-hidden="true" />
+          {React.isValidElement(Icon) ? (
+            Icon
+          ) : (
+            <Icon className="w-5 h-5" aria-hidden="true" />
+          )}
         </div>
       )}
       {eyebrow && (

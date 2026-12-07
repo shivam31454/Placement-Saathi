@@ -75,7 +75,7 @@ const useAuthStore = create((set) => ({
                 isAuthenticated: true,
                 isLoading: false
             });
-        } catch (err) {
+        } catch {
             localStorage.removeItem('token');
             set({
                 user: null,

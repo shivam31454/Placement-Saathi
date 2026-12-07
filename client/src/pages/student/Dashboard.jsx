@@ -61,22 +61,22 @@ ChartJS.register(
 const readThemeTokens = () => {
   if (typeof window === 'undefined') {
     return {
-      cyan: '#5FE3F0',
-      green: '#7EE787',
-      muted: '#8C95B3',
-      line: '#2A3250',
-      panel: '#151A2C',
-      text: '#E7EAF6',
+      cyan: 'rgb(95 227 240)',
+      green: 'rgb(126 231 135)',
+      muted: 'rgb(140 149 179)',
+      line: 'rgb(42 50 80)',
+      panel: 'rgb(21 26 44)',
+      text: 'rgb(231 234 246)',
     };
   }
   const styles = getComputedStyle(document.documentElement);
   return {
-    cyan: styles.getPropertyValue('--cyan').trim() || '#5FE3F0',
-    green: styles.getPropertyValue('--green').trim() || '#7EE787',
-    muted: styles.getPropertyValue('--muted').trim() || '#8C95B3',
-    line: styles.getPropertyValue('--line').trim() || '#2A3250',
-    panel: styles.getPropertyValue('--panel').trim() || '#151A2C',
-    text: styles.getPropertyValue('--text').trim() || '#E7EAF6',
+    cyan: styles.getPropertyValue('--cyan').trim() || 'rgb(95 227 240)',
+    green: styles.getPropertyValue('--green').trim() || 'rgb(126 231 135)',
+    muted: styles.getPropertyValue('--muted').trim() || 'rgb(140 149 179)',
+    line: styles.getPropertyValue('--line').trim() || 'rgb(42 50 80)',
+    panel: styles.getPropertyValue('--panel').trim() || 'rgb(21 26 44)',
+    text: styles.getPropertyValue('--text').trim() || 'rgb(231 234 246)',
   };
 };
 

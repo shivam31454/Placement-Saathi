@@ -18,7 +18,7 @@ const LoadingSpinner = ({ message = 'Preparing your workspace...', fullScreen = 
   if (!fullScreen) return content;
 
   return (
-    <div className="ide-app flex min-h-screen items-center justify-center bg-canvas text-ink p-6">
+    <div className="flex min-h-screen items-center justify-center bg-canvas text-ink p-6">
       {content}
     </div>
   );

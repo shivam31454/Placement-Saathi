@@ -6,7 +6,7 @@ export function Skeleton({ className, ...props }) {
     <div
       aria-hidden="true"
       className={twMerge(
-        'bg-panel-2 border border-line rounded-lg animate-pulse',
+        'bg-panel-2 border border-line rounded-lg',
         className
       )}
       {...props}

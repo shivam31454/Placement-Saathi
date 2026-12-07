@@ -10,34 +10,21 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-[#0f172a] dark:text-gray-100 transition-colors duration-300 antialiased;
-  }
-}
-
-@layer components {
-  /* Opt-in IDE page/shell surface until Step 4 completes */
-  .ide-app {
     background-color: var(--bg);
     color: var(--text);
     font-family: var(--head);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  .ide-app :focus-visible {
+  :focus-visible {
     outline: 2px solid var(--cyan);
     outline-offset: 3px;
     border-radius: 4px;
   }
+}
 
-  .ide-app input:-webkit-autofill,
-  .ide-app input:-webkit-autofill:hover,
-  .ide-app input:-webkit-autofill:focus,
-  .ide-app textarea:-webkit-autofill,
-  .ide-app select:-webkit-autofill {
-    -webkit-text-fill-color: var(--text);
-    -webkit-box-shadow: 0 0 0 1000px var(--panel2) inset;
-    transition: background-color 5000s ease-in-out 0s;
-  }
-
+@layer components {
   /* IDE Markdown Notes theme (reading width 68ch) */
   .prose-ide {
     max-width: 68ch;
@@ -217,4 +204,17 @@
 ::-webkit-scrollbar-thumb {
   background: var(--line);
   border-radius: 9999px;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--panel2) inset !important;
+  caret-color: var(--text) !important;
+  transition: background-color 5000s ease-in-out 0s;
 }

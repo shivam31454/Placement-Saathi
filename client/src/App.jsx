@@ -35,7 +35,7 @@ const ManageTests = lazy(() => import('./pages/admin/ManageTests'));
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, isAuthenticated, isLoading } = useAuthStore();
 
-  if (isLoading) return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  if (isLoading) return <LoadingSpinner fullScreen message="Checking session..." />;
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -77,7 +77,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        {/* Student Routes with their own layout until Step 4 migration */}
+        {/* Standalone Student Routes */}
         <Route
           path="/test/:id/live"
           element={

@@ -43,7 +43,7 @@ export default function StudentLayout() {
   };
 
   return (
-    <div className="ide-app min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
       <Topbar
         brandPrefix=">_"
         brandName="placement-saathi"

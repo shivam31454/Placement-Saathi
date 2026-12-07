@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -44,12 +44,12 @@ import {
 } from '../components/ui';
 
 const surfaceTokens = [
-  { name: 'canvas', cls: 'bg-canvas', darkHex: '#0E1220', lightHex: '#F4F6FB' },
-  { name: 'panel', cls: 'bg-panel', darkHex: '#151A2C', lightHex: '#FFFFFF' },
-  { name: 'panel-2', cls: 'bg-panel-2', darkHex: '#1B2136', lightHex: '#EDF0F8' },
-  { name: 'line', cls: 'bg-line', darkHex: '#2A3250', lightHex: '#D5DAEA' },
-  { name: 'ink', cls: 'bg-ink', darkHex: '#E7EAF6', lightHex: '#141A33' },
-  { name: 'muted', cls: 'bg-muted', darkHex: '#8C95B3', lightHex: '#5B6486' },
+  { name: 'canvas', cls: 'bg-canvas', cssVar: '--bg' },
+  { name: 'panel', cls: 'bg-panel', cssVar: '--panel' },
+  { name: 'panel-2', cls: 'bg-panel-2', cssVar: '--panel2' },
+  { name: 'line', cls: 'bg-line', cssVar: '--line' },
+  { name: 'ink', cls: 'bg-ink', cssVar: '--text' },
+  { name: 'muted', cls: 'bg-muted', cssVar: '--muted' },
 ];
 
 const semanticTokens = [
@@ -58,42 +58,44 @@ const semanticTokens = [
     meaning: 'Primary actions, links, focus rings',
     cls: 'bg-accent',
     badge: 'accent',
-    darkHex: '#5FE3F0',
-    lightHex: '#0A7C8A',
+    cssVar: '--cyan',
   },
   {
     name: 'good (green)',
     meaning: 'Strong, correct, passed, success',
     cls: 'bg-good',
     badge: 'good',
-    darkHex: '#7EE787',
-    lightHex: '#1E8E4A',
+    cssVar: '--green',
   },
   {
     name: 'warn (amber)',
     meaning: 'Average, warning, marked for review',
     cls: 'bg-warn',
     badge: 'warn',
-    darkHex: '#FFC857',
-    lightHex: '#A86A00',
+    cssVar: '--amber',
   },
   {
     name: 'bad (pink)',
     meaning: 'Weak, wrong, missing, error, danger',
     cls: 'bg-bad',
     badge: 'bad',
-    darkHex: '#FF7EB6',
-    lightHex: '#C42B72',
+    cssVar: '--pink',
   },
   {
     name: 'info (violet)',
     meaning: 'Informational, secondary highlights',
     cls: 'bg-info',
     badge: 'info',
-    darkHex: '#B69CFF',
-    lightHex: '#6A4FD6',
+    cssVar: '--violet',
   },
 ];
+
+const readLiveTokens = () => {
+  if (typeof window === 'undefined') return {};
+  const styles = getComputedStyle(document.documentElement);
+  const vars = ['--bg', '--panel', '--panel2', '--line', '--text', '--muted', '--cyan', '--green', '--amber', '--pink', '--violet'];
+  return Object.fromEntries(vars.map((v) => [v, styles.getPropertyValue(v).trim()]));
+};
 
 const sampleRows = [
   { id: 'TST-01', title: 'DBMS Normalization & Indexing', subject: 'DBMS', accuracy: '88%', status: 'Pass', duration: '42m' },
@@ -103,6 +105,15 @@ const sampleRows = [
 
 export default function DesignSystem() {
   const [activeTab, setActiveTab] = useState('all');
+  const [tokenValues, setTokenValues] = useState(() => readLiveTokens());
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setTokenValues(readLiveTokens());
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
   const [modalOpen, setModalOpen] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const [emailVal, setEmailVal] = useState('');
@@ -126,7 +137,7 @@ export default function DesignSystem() {
   };
 
   return (
-    <div className="ide-app min-h-screen bg-canvas text-ink py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-canvas text-ink py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-content mx-auto space-y-10">
         <PageHeader
           eyebrow="// step 2 / design system"
@@ -155,8 +166,8 @@ export default function DesignSystem() {
                 <div className={`h-12 w-full rounded-lg border border-line ${t.cls}`} />
                 <div>
                   <p className="font-mono text-xs font-bold text-ink">{t.name}</p>
-                  <p className="font-mono text-[11px] text-muted">{t.darkHex} dark</p>
-                  <p className="font-mono text-[11px] text-muted">{t.lightHex} light</p>
+                  <p className="font-mono text-[11px] text-muted">{t.cssVar}</p>
+                  <p className="font-mono text-[11px] text-muted">{tokenValues[t.cssVar] || 'active'}</p>
                 </div>
               </Card>
             ))}
@@ -176,7 +187,7 @@ export default function DesignSystem() {
                   <p className="font-mono text-xs font-bold text-ink">{s.name}</p>
                   <p className="font-sans text-xs text-muted">{s.meaning}</p>
                   <p className="font-mono text-[11px] text-muted mt-auto">
-                    {s.darkHex} / {s.lightHex}
+                    {s.cssVar}: {tokenValues[s.cssVar] || 'active'}
                   </p>
                 </div>
               ))}

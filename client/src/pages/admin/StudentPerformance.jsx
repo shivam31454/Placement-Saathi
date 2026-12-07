@@ -44,11 +44,11 @@ const readChartTokens = () => {
     const styles = getComputedStyle(document.documentElement);
     const val = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
     return {
-        accent: val('--cyan', '#5FE3F0'),
-        panel: val('--panel', '#151A2C'),
-        line: val('--line', '#2A3250'),
-        ink: val('--text', '#E7EAF6'),
-        muted: val('--muted', '#8C95B3'),
+        accent: val('--cyan', 'rgb(95 227 240)'),
+        panel: val('--panel', 'rgb(21 26 44)'),
+        line: val('--line', 'rgb(42 50 80)'),
+        ink: val('--text', 'rgb(231 234 246)'),
+        muted: val('--muted', 'rgb(140 149 179)'),
     };
 };
 

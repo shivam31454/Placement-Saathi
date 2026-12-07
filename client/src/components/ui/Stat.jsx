@@ -24,7 +24,12 @@ export function Stat({
         <span className="font-mono text-xs uppercase tracking-wider text-muted">
           {label}
         </span>
-        {Icon && <Icon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />}
+        {Icon &&
+          (React.isValidElement(Icon) ? (
+            Icon
+          ) : (
+            <Icon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+          ))}
       </div>
       <div
         className={twMerge(

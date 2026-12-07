@@ -49,7 +49,13 @@ export function Button({
       {...props}
     >
       {isLoading && <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />}
-      {!isLoading && Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
+      {!isLoading &&
+        Icon &&
+        (React.isValidElement(Icon) ? (
+          Icon
+        ) : (
+          <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+        ))}
       {children}
     </button>
   );

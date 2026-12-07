@@ -55,7 +55,7 @@ const TestInstructions = () => {
 
     if (loading) {
         return (
-            <div className="max-w-3xl mx-auto space-y-6">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
                 <Window filename="briefing">
                     <div className="space-y-4">
                         <Skeleton className="h-7 w-2/3" />
@@ -70,7 +70,7 @@ const TestInstructions = () => {
 
     if (error || !test) {
         return (
-            <div className="max-w-3xl mx-auto">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
                 <Window filename="briefing">
                     <EmptyState
                         icon={<FileText className="w-6 h-6" />}
@@ -95,7 +95,7 @@ const TestInstructions = () => {
     const questionCount = Array.isArray(test.questions) ? test.questions.length : 0;
 
     return (
-        <div className="max-w-3xl mx-auto space-y-6">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 space-y-6">
             <div className="flex items-center justify-between gap-4">
                 <Button
                     variant="ghost"

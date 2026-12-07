@@ -35,7 +35,7 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="ide-app flex h-screen bg-canvas text-ink font-sans overflow-hidden">
+    <div className="flex h-screen bg-canvas text-ink font-sans overflow-hidden">
       <Sidebar
         brandPrefix=">_"
         brandName="admin-portal"

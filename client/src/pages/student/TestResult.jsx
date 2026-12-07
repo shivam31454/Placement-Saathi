@@ -28,7 +28,7 @@ const TestResult = () => {
 
     if (!result) {
         return (
-            <div className="max-w-3xl mx-auto">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
                 <Window filename="test.result">
                     <EmptyState
                         icon={<FileText className="w-6 h-6" />}
@@ -55,7 +55,7 @@ const TestResult = () => {
     const canShowReview = questions.length > 0 && answersList.length > 0;
 
     return (
-        <div className="max-w-5xl mx-auto space-y-6">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
             <PageHeader
                 eyebrow="assessment.summary"
                 title={testTitle}
