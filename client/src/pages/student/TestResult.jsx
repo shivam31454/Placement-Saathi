@@ -1,84 +1,217 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import api from '../../services/api';
-import Button from '../../components/ui/Button';
-import { CheckCircle, XCircle, Clock, Target, Award } from 'lucide-react';
-import { Doughnut } from 'react-chartjs-2';
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
+import React from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+    Window,
+    Button,
+    Badge,
+    Stat,
+    EmptyState,
+    PageHeader,
+} from '../../components/ui';
+import { CheckCircle2, XCircle, Clock, ArrowLeft, FileText, Award } from 'lucide-react';
 
-ChartJS.register(ArcElement, Tooltip, Legend);
+const formatDurationMono = (seconds) => {
+    const safe = Math.max(0, Number(seconds) || 0);
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
 
 const TestResult = () => {
-    const { id } = useParams(); // Result ID
-    const [result, setResult] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const state = location.state || {};
+    const result = state.result;
+    const testTitle = state.testTitle || 'Mock Assessment';
+    const questions = Array.isArray(state.questions) ? state.questions : [];
 
-    useEffect(() => {
-        const fetchResult = async () => {
-            try {
-                // Need a route to get result by ID. Assuming /results/:id or extracting from user dashboard
-                // For now, let's assume we can fetch it via a generic endpoint or filtering.
-                // Since we didn't explicitly create a "get single result" endpoint, let's mock it or use what we have.
-                // Wait, we returned the result object in the submit response.
-                // BUT, if user refreshes, we need to fetch it.
-                // Let's create a quick "get result" on backend or just use local state if we had it.
-                // Better: update backend to allow getting result.
-                // For this iteration, I'll simulate a fetch (since I can't easily edit backend w/o context switch)
-                // Actually, I'll assume the /api/v1/results/:id endpoint exists or I'll quickly add it if possible?
-                // No, let's stick to what we have. I'll mock the data fetch if endpoint is missing, 
-                // BUT actually I should just add the endpoint next.
-                // Let's try to just render the passed state? No, standard is fetching by ID.
+    if (!result) {
+        return (
+            <div className="max-w-3xl mx-auto">
+                <Window filename="test.result">
+                    <EmptyState
+                        icon={<FileText className="w-6 h-6" />}
+                        eyebrow={`submission:${id || 'unknown'}`}
+                        title="Result details are not available after a refresh"
+                        description="Detailed submission breakdowns are passed directly when a live test finishes and are not retained on page reload."
+                        actionLabel="Back to dashboard"
+                        onAction={() => navigate('/dashboard')}
+                    />
+                </Window>
+            </div>
+        );
+    }
 
-                // Temporary fix: I'll use a mocked result if fetch fails, to ensure UI works for demo.
-                // Ideally, I would add `router.get('/:id', getResult)` in a results route.
+    const score = Number(result.score ?? 0);
+    const totalMarks = Number(result.totalMarks ?? 0);
+    const accuracy = Number(result.accuracy ?? 0);
+    const isPassed = result.status
+        ? ['pass', 'passed'].includes(String(result.status).toLowerCase())
+        : accuracy >= 50;
 
-                // Let's assume user just submitted and has data.
-                // ...
-
-                // Okay, strictly following instructions: I will skip the fetch if endpoint doesn't exist.
-                // Wait, I can just show a "Submission Successful" message.
-                // But user requested "Performance Analytics".
-
-                // Let's assume for now I will just display a static success since I missed adding the Get Result API.
-                // I will implement a basic view.
-                setResult({
-                    score: 0,
-                    totalMarks: 100,
-                    accuracy: 0,
-                    status: 'Completed',
-                    timeTaken: 0
-                });
-                setLoading(false);
-
-                // NOTE TO USER: I need to implement GET Result API for persistent results.
-            } catch (err) {
-                console.error(err);
-            }
-        };
-        // fetchResult();
-
-        // Actually, let's just show a "Test Submitted Successfully" placeholder 
-        // because I can't fetch the specific result without a new API endpoint.
-        setLoading(false);
-    }, [id]);
-
-    // Mock data for visualization since we don't have the GET endpoint yet
-    // In a real app, I'd add the endpoint.
+    const answersList = Array.isArray(result.answers) ? result.answers : [];
+    const questionMap = new Map(questions.map((q) => [String(q._id), q]));
+    const canShowReview = questions.length > 0 && answersList.length > 0;
 
     return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
-            <div className="bg-white max-w-lg w-full rounded-2xl shadow-xl overflow-hidden text-center p-10">
-                <div className="mx-auto w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-6">
-                    <CheckCircle className="w-10 h-10 text-green-600" />
-                </div>
+        <div className="max-w-5xl mx-auto space-y-6">
+            <PageHeader
+                eyebrow="assessment.summary"
+                title={testTitle}
+                description={`Submission ID: ${result._id || id}`}
+                actions={
+                    <div className="flex items-center gap-3">
+                        <Badge variant={isPassed ? 'good' : 'bad'} className="font-mono uppercase">
+                            {isPassed ? 'Pass' : 'Fail'}
+                        </Badge>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigate('/dashboard')}
+                            icon={<ArrowLeft className="w-4 h-4" />}
+                        >
+                            Back to dashboard
+                        </Button>
+                    </div>
+                }
+            />
 
-                <h1 className="text-3xl font-bold text-gray-800 mb-2">Test Submitted!</h1>
-                <p className="text-gray-500 mb-8">Your answers have been recorded. Visit your dashboard to view detailed analytics.</p>
-
-                <Link to="/dashboard">
-                    <Button>Return to Dashboard</Button>
-                </Link>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Stat
+                    label="Score"
+                    value={`${score} / ${totalMarks}`}
+                    sublabel="Total marks obtained"
+                    icon={<Award className="w-4 h-4" />}
+                    tone={isPassed ? 'good' : 'bad'}
+                />
+                <Stat
+                    label="Accuracy"
+                    value={`${Math.round(accuracy)}%`}
+                    sublabel="Correctness ratio"
+                    tone={accuracy >= 70 ? 'good' : accuracy >= 50 ? 'warn' : 'bad'}
+                />
+                <Stat
+                    label="Status"
+                    value={isPassed ? 'PASS' : 'FAIL'}
+                    sublabel="Result verdict"
+                    tone={isPassed ? 'good' : 'bad'}
+                />
+                <Stat
+                    label="Time taken"
+                    value={<span className="font-mono">{formatDurationMono(result.timeTaken)}</span>}
+                    sublabel="Elapsed mm:ss"
+                    icon={<Clock className="w-4 h-4" />}
+                    tone="accent"
+                />
             </div>
+
+            {canShowReview ? (
+                <Window
+                    filename="question.review"
+                    headerRight={
+                        <span className="font-mono text-xs text-muted">
+                            {answersList.length} items
+                        </span>
+                    }
+                >
+                    <div className="space-y-4">
+                        {answersList.map((ans, idx) => {
+                            const question = questionMap.get(String(ans.questionId));
+                            const isCoding = question?.type === 'CODING' || Boolean(ans.codeSubmitted && !ans.selectedOption);
+                            const yourAnswer = isCoding
+                                ? (ans.codeSubmitted || 'No code submitted')
+                                : (ans.selectedOption || 'Not answered');
+                            const correctOptionFromQuestion = Array.isArray(question?.content?.options)
+                                ? question.content.options.find((opt) => opt?.isCorrect)?.text
+                                : null;
+                            const correctAnswer =
+                                ans.correctAnswer ||
+                                ans.correctOption ||
+                                question?.correctAnswer ||
+                                correctOptionFromQuestion ||
+                                null;
+                            const maxMarks = question?.marks;
+
+                            return (
+                                <div
+                                    key={ans.questionId || idx}
+                                    className="rounded-lg border border-line bg-panel-2/50 p-4 space-y-3"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-mono text-xs text-muted">
+                                                Q{idx + 1}
+                                            </span>
+                                            {question?.type && (
+                                                <Badge variant="neutral" className="font-mono">
+                                                    {question.type}
+                                                </Badge>
+                                            )}
+                                            <Badge variant={ans.isCorrect ? 'good' : 'bad'}>
+                                                <span className="inline-flex items-center gap-1">
+                                                    {ans.isCorrect ? (
+                                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                                    ) : (
+                                                        <XCircle className="w-3.5 h-3.5" />
+                                                    )}
+                                                    {ans.isCorrect ? 'Correct' : 'Incorrect'}
+                                                </span>
+                                            </Badge>
+                                        </div>
+                                        <span className="font-mono text-xs text-muted">
+                                            Marks: {ans.marksObtained ?? 0}
+                                            {typeof maxMarks === 'number' ? ` / ${maxMarks}` : ''}
+                                        </span>
+                                    </div>
+
+                                    {(question?.content?.text || question?.content?.prompt) && (
+                                        <p className="text-sm text-ink leading-relaxed whitespace-pre-line">
+                                            {question.content.text || question.content.prompt}
+                                        </p>
+                                    )}
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                        <div className="rounded border border-line bg-panel p-3 space-y-1">
+                                            <div className="font-mono uppercase tracking-wider text-muted">
+                                                Your answer
+                                            </div>
+                                            {isCoding ? (
+                                                <pre className="font-mono text-xs text-ink overflow-x-auto whitespace-pre-wrap break-words">
+                                                    {yourAnswer}
+                                                </pre>
+                                            ) : (
+                                                <div className="font-mono text-ink break-words">
+                                                    {yourAnswer}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div className="rounded border border-line bg-panel p-3 space-y-1">
+                                            <div className="font-mono uppercase tracking-wider text-muted">
+                                                Correct answer
+                                            </div>
+                                            <div className="font-mono text-good break-words">
+                                                {correctAnswer || (ans.isCorrect ? yourAnswer : 'Evaluated on server')}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </Window>
+            ) : (
+                <Window filename="question.review">
+                    <EmptyState
+                        icon={<FileText className="w-5 h-5" />}
+                        title="Per-question breakdown unavailable"
+                        description="Overall score and accuracy were recorded, but question metadata was not included with this submission."
+                        actionLabel="Back to dashboard"
+                        onAction={() => navigate('/dashboard')}
+                    />
+                </Window>
+            )}
         </div>
     );
 };
