@@ -1,397 +1,155 @@
 <div align="center">
 
-# 🎓 Placement Saathi
+# Placement Saathi
 
-### *Your AI-Powered Companion for Placement Preparation*
+**Full-stack MERN placement preparation platform featuring a 3D AI mock interviewer, timed MCQ + coding assessments, LeetCode topic analytics, and an ATS resume scanner.**
 
-[![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-Visit_Site-2ea44f?style=for-the-badge)](https://placement-saathi.vercel.app)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Site-2ea44f?style=for-the-badge)](https://placement-saathi.vercel.app)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://mongodb.com)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas%20%2F%20Local-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://mongodb.com)
 
----
-
-**Crack your dream job interviews with AI-powered mock interviews, real-time analytics, and personalized study paths!**
-
-[Features](#-features) • [Tech Stack](#️-tech-stack) • [Quick Start](#-quick-start) • [Usage](#-usage) • [Deployment](#-deployment) • [Contributing](#-contributing)
+[Features](#features) • [Tech Stack](#tech-stack) • [Folder Map](#folder-map) • [Quick Start](#quick-start) • [Scripts & Testing](#scripts--testing) • [Deployment](#deployment)
 
 </div>
 
 ---
 
-## 🌟 Why Placement Saathi?
+## Features
 
-| Challenge | Our Solution |
-|-----------|--------------|
-| 😰 No realistic interview practice | 🎭 AI Mock Interviews with 3D Avatars |
-| 📉 Hard to track coding progress | 📊 LeetCode Integration & Analytics |
-| 📄 Resume not ATS-friendly | 🔍 AI-powered Resume Scanner |
-| 📚 No structured preparation | 🗺️ Personalized Study Roadmaps |
-| ❓ Doubts while studying | 💬 24/7 AI Chat Assistant |
+### Student Workspace
+- **AI Mock Interview**: Voice + text interview studio with lazy-loaded 3D interviewers (**David** and **Sarah**, Microsoft Rocketbox GLB avatars with meshopt compression, `useLipSync` Oculus viseme mouth animation, blink/gaze/nod motion, and a fallback monogram mode). Uses Web Speech API (`SpeechRecognition` + `speechSynthesis`) and Groq AI.
+- **Verified LeetCode Analytics**: 3-step server-verified LeetCode linking (`none` → `pending` with 30-minute expiry code → `verified`). Enforces Display Name ownership checks, duplicate-handle rejection, per-user rate limiting (`express-rate-limit`), and gates topic strength scoring + weak-area problem recommendations behind verified status.
+- **Timed Mock Tests & Live Coding**: Proctored test instructions briefing, live test runner with countdown timer (`useTimer`), tab-switch tracking, question palette, confirmation dialog, Monaco Editor (`@monaco-editor/react`), and instant router-state result breakdowns.
+- **Resume ATS Scanner**: PDF resume upload (`multer` + `pdf-parse`) scored against job descriptions or core tech keywords, with immediate temporary file cleanup.
+- **Learning Hub, Practice Arena & Study Roadmap**: Subject/topic markdown notes (`NoteViewer`), practice problem sets, interactive personalized study roadmap, interview experiences feed, and an always-available AI chat assistant (`AIChatWidget`).
+- **IDE Theme System**: Semantic light/dark IDE workspace theme (`ide-tokens.css`, `ThemeToggle`), accessible focus states, and `/licenses` attribution page.
 
----
-
-## ✨ Features
-
-<details>
-<summary><b>🤖 AI-Powered Features</b> (Click to expand)</summary>
-
-### 🎭 AI Mock Interview
-- Practice with **realistic 3D avatars** (David/Sarah)
-- **Lip-sync animation** synchronized with AI speech
-- Natural conversation flow powered by **Groq AI (LLaMA 3.3)**
-- Voice input with **Speech Recognition API**
-- Instant voice responses with **Speech Synthesis**
-
-### 💬 Global AI Chat Assistant
-- Floating widget accessible from **any page**
-- Context-aware career guidance
-- Answers about interviews, resumes, and coding
-- Conversation history maintained
-
-### 📄 Resume ATS Scanner
-- Upload PDF resume for instant analysis
-- **ATS compatibility score** (0-100)
-- Keyword gap analysis
-- Suggestions for improvement
-
-### 🗺️ Personalized Study Roadmap
-- AI-generated **weekly study plans**
-- Based on your weak areas
-- Adaptive recommendations
-
-</details>
-
-<details>
-<summary><b>📝 Testing & Practice</b> (Click to expand)</summary>
-
-### 🎯 Mock Test Engine
-- ⏱️ Real-time countdown timer
-- 🎨 Question palette (Answered/Unanswered/Marked)
-- ⚡ Auto-submit on time expiry
-- 📊 Instant detailed results
-
-### 💻 Advanced Coding Editor
-- **Monaco Editor** (VS Code core)
-- Syntax highlighting for 50+ languages
-- IntelliSense & autocomplete
-- Customizable themes
-
-### 📚 Structured Learning
-- Subject → Topic hierarchy
-- Theory + Examples + Practice
-- Progress tracking per topic
-
-### 🏋️ Practice Arena
-- Interactive problem-solving
-- Instant feedback
-- Difficulty-based filtering
-
-</details>
-
-<details>
-<summary><b>📊 Analytics & Tracking</b> (Click to expand)</summary>
-
-### 📈 Analytics Dashboard
-| Metric | Visualization |
-|--------|---------------|
-| Overall Score Trend | 📈 Line Chart |
-| Subject-wise Accuracy | 📊 Bar Chart |
-| Time Management | ⏰ Pie Chart |
-| Strengths/Weaknesses | 🎯 Radar Chart |
-
-### 🔗 LeetCode Integration
-- Link your LeetCode account
-- Track **Easy/Medium/Hard** progress
-- **Topic-wise analysis** (DP, Trees, Graphs...)
-- Smart recommendations for weak areas
-- Unlink and switch accounts anytime
-
-### 💼 Interview Experiences
-- Browse real interview stories
-- Filter by company & status
-- Share your own experiences
-- Community-driven insights
-
-</details>
-
-<details>
-<summary><b>🎨 Modern UI/UX</b> (Click to expand)</summary>
-
-- 🌙 **Dark Mode** with smooth transitions
-- 📱 **Fully Responsive** (Mobile, Tablet, Desktop)
-- ✨ **Framer Motion** animations
-- 🎮 **3D Graphics** with React Three Fiber
-- 🎯 **Intuitive Navigation**
-
-</details>
+### Admin Portal
+- **Dashboard & Analytics**: Overview of students, tests, and assessment activity.
+- **Test & Question Builder**: Create and manage mock tests with MCQ and coding questions.
+- **Student Management**: Directory search/sorting and individual student performance views.
+- **Experience Moderation**: Review and moderate student-submitted interview experiences.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-<div align="center">
-
-### Frontend
-![React](https://img.shields.io/badge/React_19-61DAFB?style=flat-square&logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite_7-646CFF?style=flat-square&logo=vite&logoColor=white)
-![Tailwind](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)
-![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=three.js&logoColor=white)
-![Framer](https://img.shields.io/badge/Framer_Motion-0055FF?style=flat-square&logo=framer&logoColor=white)
-
-### Backend
-![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=node.js&logoColor=white)
-![Express](https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT-000000?style=flat-square&logo=json-web-tokens&logoColor=white)
-
-### AI & APIs
-![Groq](https://img.shields.io/badge/Groq_AI-FF6B35?style=flat-square)
-![LeetCode](https://img.shields.io/badge/LeetCode_API-FFA116?style=flat-square&logo=leetcode&logoColor=black)
-
-</div>
-
-<details>
-<summary><b>📦 Complete Dependency List</b></summary>
-
-**Frontend:**
-| Package | Purpose |
-|---------|---------|
-| `react` + `react-dom` | Core UI (v19) |
-| `react-router-dom` | Client-side routing |
-| `zustand` | Lightweight state management |
-| `@monaco-editor/react` | VS Code-powered code editor |
-| `three` + `@react-three/fiber` | 3D graphics |
-| `framer-motion` | Smooth animations |
-| `chart.js` + `react-chartjs-2` | Analytics charts |
-| `axios` | HTTP client |
-| `lucide-react` | Modern icons |
-| `tailwindcss` | Utility-first CSS |
-
-**Backend:**
-| Package | Purpose |
-|---------|---------|
-| `express` | Web framework |
-| `mongoose` | MongoDB ODM |
-| `groq-sdk` | AI integration |
-| `jsonwebtoken` | Authentication |
-| `bcrypt` | Password hashing |
-| `multer` + `pdf-parse` | Resume processing |
-| `helmet` | Security headers |
-| `joi` | Input validation |
-| `cors` | Cross-origin requests |
-
-</details>
+| Layer | Technologies |
+| --- | --- |
+| **Frontend (`client/`)** | React 19, Vite 7, React Router 7, Tailwind CSS 3, Zustand 5, Axios, Framer Motion, Chart.js (`react-chartjs-2`), Monaco Editor (`@monaco-editor/react`), Three.js + `@react-three/fiber` + `@react-three/drei`, `react-markdown`, `lucide-react` |
+| **Backend (`server/`)** | Node.js (CommonJS), Express 4, Mongoose 8, MongoDB, JWT (`jsonwebtoken`), `bcrypt`, `groq-sdk`, `multer`, `pdf-parse`, `axios`, `helmet`, `cors`, `express-rate-limit`, `dotenv` |
 
 ---
 
-## 🛡️ Admin Portal
+## Folder Map
 
-<details>
-<summary><b>📋 Admin Features</b> (Click to expand)</summary>
-
-### 📊 Dashboard
-- Overview of total students, tests, and questions
-- Recent activity monitoring
-- Quick stats and metrics
-
-### 📚 Content Management
-| Feature | Capabilities |
-|---------|-------------|
-| **Subjects** | Create, edit, delete subject categories (DSA, DBMS, OS, etc.) |
-| **Topics** | Add learning topics with markdown content, set difficulty levels |
-| **Questions** | Create MCQ & Coding questions with test cases |
-| **Tests** | Build mock tests, set duration, passing marks |
-
-### 👥 User Management
-- View all registered students
-- Monitor student progress and performance
-- Manage user roles and permissions
-
-### 📝 Experience Moderation
-- Review submitted interview experiences
-- Approve/reject content before publishing
-- Manage community contributions
-
-### 🔧 Admin Access
-```bash
-# Admin login credentials (development)
-Email: admin@placementsaathi.com
-Password: Set during seeding
+```text
+Placement Saathi/
+├── client/                         # React 19 + Vite SPA
+│   ├── public/
+│   │   ├── models/                 # male.glb, female.glb + MIT LICENSE files
+│   │   └── vite.svg
+│   └── src/
+│       ├── components/             # chat/, guide/, interview/, landing/, layout/, learning/, ui/, AdminLayout.jsx
+│       ├── hooks/                  # useLipSync.js, useTimer.js
+│       ├── pages/                  # LandingPage, Licenses, NotFound, auth/, student/, learning/, admin/
+│       ├── services/               # api.js, adminService.js, learningService.js, practiceService.js
+│       ├── store/                  # useAuthStore.js, useTestStore.js
+│       └── styles/                 # ide-tokens.css, landing-ide.css
+└── server/                         # Express + Mongoose API
+    ├── config/db.js
+    ├── controllers/                # admin, ai, analytics, auth, experiences, learning, leetcode, practice, questions, resume, tests
+    ├── middleware/                 # auth.js, error.js
+    ├── models/                     # User, Test, Question, Result, TestAttempt, Subject, Topic, Progress, PracticeQuestion, Experience
+    ├── routes/                     # /api/v1/{auth,tests,questions,analytics,resume,ai,experiences,leetcode,learning,practice,admin}
+    ├── scripts/                    # countLeetcodeStates.js, testLeetcodeVerification.js
+    ├── uploads/                    # Runtime temp folder for PDF uploads (gitignored except .gitkeep)
+    ├── utils/                      # errorResponse.js, serializeUser.js
+    ├── index.js                    # API entrypoint
+    └── seeder.js                   # Seeds starter Subjects and Topics
 ```
 
-</details>
-
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
-
-```bash
-Node.js >= 18
-MongoDB (Local or Atlas)
-Groq API Key (free at console.groq.com)
-```
+- Node.js `>= 18`
+- MongoDB (local `mongod` or MongoDB Atlas)
+- Groq API key ([console.groq.com](https://console.groq.com))
 
 ### Installation
 
 ```bash
-# Clone the repository
 git clone https://github.com/shivam31454/Placement-Saathi.git
 cd Placement-Saathi
 
-# Install backend dependencies
-cd server
-npm install
-
-# Install frontend dependencies
-cd ../client
-npm install
+npm --prefix server install
+npm --prefix client install
 ```
 
-### Configuration
+### Environment Variables
 
-**Server** (`server/.env`):
-```env
-PORT=5000
-MONGO_URI=mongodb://localhost:27017/placement_saathi
-JWT_SECRET=your_super_secret_key_here
-GROQ_API_KEY=gsk_your_groq_api_key
-```
+**Server (`server/.env`):**
 
-**Client** (`client/.env`):
-```env
-VITE_API_URL=http://localhost:5000/api/v1
-```
+| Variable | Required | Description |
+| --- | --- | --- |
+| `PORT` | No | API server port (defaults to `5000`) |
+| `MONGO_URI` | Yes | MongoDB connection string (local or Atlas) |
+| `JWT_SECRET` | Yes | Secret used to sign and verify JWT tokens |
+| `GROQ_API_KEY` | Yes | Groq API key for interview, chat, insights, and practice AI endpoints |
+| `NODE_ENV` | No | Set to `production` in deployed environments (enables `secure` auth cookies) |
+
+**Client (`client/.env`):**
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `VITE_API_URL` | No | Backend base URL (defaults to `http://localhost:5000/api/v1`) |
 
 ### Run Development Servers
 
 ```bash
-# Terminal 1 - Backend
-cd server && npm run dev
+# Terminal 1 — Backend API (http://localhost:5000)
+npm --prefix server run dev
 
-# Terminal 2 - Frontend
-cd client && npm run dev
+# Terminal 2 — Frontend Vite dev server (http://localhost:5173)
+npm --prefix client run dev
 ```
 
-🎉 **Visit [http://localhost:5173](http://localhost:5173)**
-
----
-
-## 📖 Usage
-
-### 👨‍🎓 For Students
-
-| Step | Action |
-|------|--------|
-| 1️⃣ | **Sign Up** → Create your account |
-| 2️⃣ | **Link LeetCode** → Connect for coding analytics |
-| 3️⃣ | **Take Tests** → Practice with timed mock tests |
-| 4️⃣ | **AI Interview** → Practice with 3D AI interviewers |
-| 5️⃣ | **Analyze** → Review performance analytics |
-| 6️⃣ | **Improve** → Follow AI-generated study roadmap |
-
----
-
-## 🌐 Deployment
-
-### One-Click Deploy
-
-| Service | Deploy |
-|---------|--------|
-| Frontend | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/shivam31454/Placement-Saathi/tree/main/client) |
-| Backend | Deploy on [Render](https://render.com) / [Railway](https://railway.app) |
-| Database | [MongoDB Atlas](https://cloud.mongodb.com) (Free Tier) |
-
-### Environment Variables (Production)
-
-**Vercel (Frontend):**
-```
-VITE_API_URL=https://your-backend-url.onrender.com/api/v1
-```
-
-**Render (Backend):**
-```
-PORT=5000
-MONGO_URI=mongodb+srv://...
-JWT_SECRET=production_secret
-GROQ_API_KEY=gsk_...
-```
-
----
-
-## ⚡ Performance
-
-| Optimization | Impact |
-|--------------|--------|
-| 📦 Code Splitting | -60% initial bundle |
-| 🔄 Lazy Loading | Faster TTI |
-| 🧹 Tree Shaking | Removed dead code |
-| 📊 Chunk Splitting | Better caching |
-| 🔒 Terser Minification | Smaller bundles |
-
----
-
-## 🎯 Roadmap
-
-- [x] AI Mock Interviews
-- [x] 3D Avatar System
-- [x] LeetCode Integration
-- [x] Resume ATS Scanner
-- [x] Performance Optimizations
-- [x] Interview Recording & Playback
-- [x] AI Rate Limit Handling
-- [ ] Peer-to-peer study groups
-- [ ] Company-specific tracks
-- [ ] Mobile App (React Native)
-- [ ] Advanced AI code feedback
-
----
-
-## 🤝 Contributing
-
-Contributions make the open-source community amazing! 🌟
+*(Optional)* Seed starter Subjects and Topics:
 
 ```bash
-# 1. Fork the repo
-# 2. Create feature branch
-git checkout -b feature/AmazingFeature
-
-# 3. Commit changes
-git commit -m "Add AmazingFeature"
-
-# 4. Push to branch
-git push origin feature/AmazingFeature
-
-# 5. Open Pull Request
+node server/seeder.js
 ```
 
----
-
-## 📄 License
-
-Distributed under the **MIT License**. See `LICENSE` for details.
+*(Note)* Admin users use `role: 'admin'` on their `users` document in MongoDB.
 
 ---
 
-## 🙏 Acknowledgements
+## Scripts & Testing
 
-- [Groq](https://groq.com) - Lightning-fast AI inference
-- [React Three Fiber](https://docs.pmnd.rs/react-three-fiber) - 3D graphics
-- [Framer Motion](https://www.framer.com/motion/) - Animations
-- [LeetCode](https://leetcode.com) - Coding challenges API
+| Command | Purpose |
+| --- | --- |
+| `npm --prefix client run dev` | Start Vite dev server |
+| `npm --prefix client run build` | Production build to `client/dist` (`design-system` dev route excluded) |
+| `npm --prefix client run lint` | Run ESLint across `client/` |
+| `npm --prefix client run preview` | Preview production bundle locally |
+| `npm --prefix server run dev` | Start Express API with `nodemon` |
+| `npm --prefix server start` | Start Express API with `node index.js` |
+| `node server/scripts/testLeetcodeVerification.js` | Run LeetCode linking, serialization, uniqueness, concurrency, and rate-limit tests |
+| `node server/scripts/countLeetcodeStates.js` | Read-only aggregate count of user LeetCode verification states (prints counts only) |
 
 ---
 
-<div align="center">
+## Deployment
 
-### Made with ❤️ for students preparing for placements
+- **Frontend (Vercel)**: Deploy `client/` as a Vite project. [client/vercel.json](client/vercel.json) configures SPA fallback rewrites (`/(.*)` → `/index.html`). Set `VITE_API_URL` to your deployed backend `/api/v1` URL.
+- **Backend (Render / Railway / Node host)**: Deploy `server/` with start command `npm start` (`node index.js`) and set `PORT`, `MONGO_URI`, `JWT_SECRET`, `GROQ_API_KEY`, and `NODE_ENV=production`. Set `app.set('trust proxy', 1)` if placing the Express server behind a single reverse proxy.
+- **Database**: MongoDB Atlas or self-hosted MongoDB.
 
-⭐ **Star this repo if you found it helpful!** ⭐
+---
 
-[![GitHub stars](https://img.shields.io/github/stars/shivam31454/Placement-Saathi?style=social)](https://github.com/shivam31454/Placement-Saathi/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/shivam31454/Placement-Saathi?style=social)](https://github.com/shivam31454/Placement-Saathi/network/members)
+## Third-Party Asset Credits
 
-</div>
+The 3D interviewer models (`client/public/models/male.glb` and `female.glb`) originate from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) via [@interviewflowai/talking-avatar](https://github.com/interviewflowai/talking-avatar), both MIT-licensed. Full license texts are included in `client/public/models/` and viewable in the app at `/licenses`.
