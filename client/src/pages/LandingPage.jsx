@@ -8,7 +8,7 @@ import '../styles/landing-ide.css';
 export default function LandingPage() {
   return (
     <div className="ide-landing">
-      <header className="ide-header">
+      <header aria-label="Site topbar" className="ide-header">
         <div className="ide-wrap">
           <a className="ide-logo" href="#top">
             <b>&gt;_</b>placement-saathi

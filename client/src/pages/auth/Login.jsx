@@ -46,8 +46,8 @@ const Login = () => {
   };
 
   return (
-    <div className="ide-app min-h-screen bg-canvas text-ink flex flex-col">
-      <header className="h-[60px] border-b border-line bg-panel px-4 sm:px-6 flex items-center justify-between">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+      <header aria-label="Auth topbar" className="h-[60px] border-b border-line bg-panel px-4 sm:px-6 flex items-center justify-between">
         <Link
           to="/"
           className="font-mono text-base font-bold text-ink flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"

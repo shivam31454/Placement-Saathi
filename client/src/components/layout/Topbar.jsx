@@ -42,7 +42,7 @@ export function Topbar({
   const mobileBtnHiddenClass = menuBreakpoint === 'md' ? 'md:hidden' : 'lg:hidden';
 
   return (
-    <header className="sticky top-0 z-40 min-h-[60px] bg-[var(--bg)] border-b border-line px-4 sm:px-6 pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-3">
+    <header aria-label="Application topbar" className="sticky top-0 z-40 min-h-[60px] bg-[var(--bg)] border-b border-line px-4 sm:px-6 pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         {onMenuClick && (
           <button

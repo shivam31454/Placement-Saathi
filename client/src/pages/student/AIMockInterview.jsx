@@ -416,9 +416,9 @@ const AIMockInterview = () => {
     : { label: 'ready', ring: 'border-line', badge: 'neutral', waveClass: '' };
 
   return (
-    <div className="ide-app min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Minimal Studio Top Row */}
-      <header className="sticky top-0 z-40 min-h-[60px] bg-[var(--bg)] border-b border-line px-4 sm:px-6 pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-3">
+      <header aria-label="Studio topbar" className="sticky top-0 z-40 min-h-[60px] bg-[var(--bg)] border-b border-line px-4 sm:px-6 pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             to="/dashboard"

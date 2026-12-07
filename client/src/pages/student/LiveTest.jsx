@@ -257,7 +257,7 @@ const LiveTest = () => {
             {/* Main Content Area */}
             <div className="flex-1 flex flex-col min-w-0 lg:h-full">
                 {/* Sticky Top Bar */}
-                <header className="sticky top-0 z-40 bg-canvas border-b border-line pt-[env(safe-area-inset-top,0px)]">
+                <header aria-label="Test topbar" className="sticky top-0 z-40 bg-canvas border-b border-line pt-[env(safe-area-inset-top,0px)]">
                     <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                             <h1 className="text-base sm:text-lg font-bold text-ink truncate">

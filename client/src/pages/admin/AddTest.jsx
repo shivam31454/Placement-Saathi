@@ -412,6 +412,7 @@ const AddTest = () => {
                                                             handleOptionChange(qIndex, oIndex, e.target.value)
                                                         }
                                                         placeholder={`Option ${oIndex + 1}`}
+                                                        aria-label={`Question ${qIndex + 1}, Option ${oIndex + 1}`}
                                                         error={errors[`q-${qIndex}-opt-${oIndex}`]}
                                                         className={
                                                             isSelectedCorrect
