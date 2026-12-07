@@ -35,3 +35,7 @@ yarn-error.log*
 # Personal Documentation (not for GitHub)
 PROJECT_REPORT.md
 INTERVIEW_PREPARATION.md
+
+# Uploaded user resumes
+server/uploads/*
+!server/uploads/.gitkeep
