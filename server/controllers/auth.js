@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const ErrorResponse = require('../utils/errorResponse');
+const serializeSafeUser = require('../utils/serializeUser');
 const crypto = require('crypto');
 
 // @desc    Register user
@@ -36,7 +37,9 @@ exports.login = async (req, res, next) => {
         }
 
         // Check for user
-        const user = await User.findOne({ email }).select('+password');
+        const user = await User.findOne({ email }).select(
+            '+password +leetcodePendingUsername +leetcodeVerificationCode +leetcodeVerificationExpiry'
+        );
 
         if (!user) {
             return next(new ErrorResponse('Invalid credentials', 401));
@@ -60,11 +63,17 @@ exports.login = async (req, res, next) => {
 // @access  Private
 exports.getMe = async (req, res, next) => {
     try {
-        const user = await User.findById(req.user.id);
+        const user = await User.findById(req.user.id).select(
+            '-password +leetcodePendingUsername +leetcodeVerificationCode +leetcodeVerificationExpiry'
+        );
+
+        if (!user) {
+            return next(new ErrorResponse('User not found', 404));
+        }
 
         res.status(200).json({
             success: true,
-            data: user,
+            data: serializeSafeUser(user),
         });
     } catch (err) {
         next(err);
@@ -93,12 +102,7 @@ const sendTokenResponse = (user, statusCode, res) => {
         .json({
             success: true,
             token,
-            data: {
-                _id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role,
-            },
+            data: serializeSafeUser(user),
         });
 };
 

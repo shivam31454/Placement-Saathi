@@ -2,15 +2,38 @@ const axios = require('axios');
 const User = require('../models/User');
 const crypto = require('crypto');
 
+const VERIFICATION_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const verifyingUsers = new Set();
+
+function escapeRegex(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildExactCaseInsensitiveRegex(username) {
+    return new RegExp(`^${escapeRegex(username)}$`, 'i');
+}
+
 // @desc    Initiate LeetCode Verification - Generate code for user to add to bio
 // @route   POST /api/v1/leetcode/initiate-verification
 // @access  Private
 const initiateVerification = async (req, res) => {
     try {
-        const { username } = req.body;
+        const rawUsername = req.body?.username;
+        const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
 
-        if (!username || username.trim() === '') {
-            return res.status(400).json({ success: false, error: 'LeetCode username is required' });
+        if (!username || username.length > 64) {
+            return res.status(400).json({ success: false, error: 'Valid LeetCode username is required' });
+        }
+
+        const existingUser = await User.findById(req.user.id).select('leetcodeVerified');
+        if (!existingUser) {
+            return res.status(404).json({ success: false, error: 'User not found' });
+        }
+        if (existingUser.leetcodeVerified === true) {
+            return res.status(400).json({
+                success: false,
+                error: 'LeetCode account is already verified. Unlink first to link a different account.',
+            });
         }
 
         // Check if username exists on LeetCode
@@ -26,32 +49,35 @@ const initiateVerification = async (req, res) => {
 
         const lcResponse = await axios.post('https://leetcode.com/graphql', {
             query: checkQuery,
-            variables: { username: username.trim() }
+            variables: { username },
         });
 
-        if (!lcResponse.data.data.matchedUser) {
+        const matchedUser = lcResponse.data?.data?.matchedUser;
+        if (!matchedUser) {
+            res.locals.leetcodeUserNotFound = true;
             return res.status(404).json({ success: false, error: 'LeetCode username not found' });
         }
 
-        // Generate unique verification code
+        const canonicalUsername = matchedUser.username || username;
         const verificationCode = 'PS-' + crypto.randomBytes(4).toString('hex');
-        const expiryTime = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+        const expiryTime = new Date(Date.now() + VERIFICATION_TTL_MS);
 
-        // Save to user (pending verification)
+        // Save pending fields only (never set leetcodeUsername or leetcodeVerified before verification)
         await User.findByIdAndUpdate(req.user.id, {
-            leetcodeUsername: username.trim(),
-            leetcodeVerified: false,
-            leetcodeVerificationCode: verificationCode,
-            leetcodeVerificationExpiry: expiryTime
+            $set: {
+                leetcodePendingUsername: canonicalUsername,
+                leetcodeVerificationCode: verificationCode,
+                leetcodeVerificationExpiry: expiryTime,
+                leetcodeResetNotice: false,
+            },
         });
 
         res.status(200).json({
             success: true,
             verificationCode,
             expiresAt: expiryTime,
-            username: username.trim()
+            username: canonicalUsername,
         });
-
     } catch (error) {
         console.error('Initiate verification error:', error.message);
         res.status(500).json({ success: false, error: 'Server Error' });
@@ -62,22 +88,71 @@ const initiateVerification = async (req, res) => {
 // @route   POST /api/v1/leetcode/verify
 // @access  Private
 const verifyLeetCode = async (req, res) => {
+    const userId = String(req.user.id);
+    if (verifyingUsers.has(userId)) {
+        return res.status(409).json({
+            success: false,
+            error: 'Verification is already in progress. Please wait a moment.',
+        });
+    }
+
+    verifyingUsers.add(userId);
     try {
-        const user = await User.findById(req.user.id);
+        const user = await User.findById(req.user.id).select(
+            '+leetcodePendingUsername +leetcodeVerificationCode +leetcodeVerificationExpiry'
+        );
 
-        if (!user.leetcodeUsername || !user.leetcodeVerificationCode) {
-            return res.status(400).json({ success: false, error: 'No pending verification. Please initiate first.' });
+        if (!user) {
+            return res.status(404).json({ success: false, error: 'User not found' });
         }
 
-        // Check if code expired
-        if (new Date() > new Date(user.leetcodeVerificationExpiry)) {
-            return res.status(400).json({ success: false, error: 'Verification code expired. Please start again.' });
+        if (user.leetcodeVerified === true) {
+            return res.status(400).json({
+                success: false,
+                error: 'LeetCode account is already verified.',
+            });
         }
 
-        // Fetch LeetCode profile - check realName (Display Name)
+        if (
+            !user.leetcodePendingUsername ||
+            !user.leetcodeVerificationCode ||
+            !user.leetcodeVerificationExpiry
+        ) {
+            return res.status(400).json({
+                success: false,
+                error: 'No pending verification found. Start linking again.',
+            });
+        }
+
+        if (Date.now() > new Date(user.leetcodeVerificationExpiry).getTime()) {
+            return res.status(400).json({
+                success: false,
+                error: 'Verification code expired. Start linking again.',
+            });
+        }
+
+        const pendingUsername = user.leetcodePendingUsername;
+        const pendingCode = user.leetcodeVerificationCode;
+
+        // Enforce verified-username uniqueness (case-insensitive exact match, escaped)
+        const existingOwner = await User.findOne({
+            _id: { $ne: req.user.id },
+            leetcodeVerified: true,
+            leetcodeUsername: { $regex: buildExactCaseInsensitiveRegex(pendingUsername) },
+        }).select('_id');
+
+        if (existingOwner) {
+            return res.status(409).json({
+                success: false,
+                error: 'This LeetCode username is already verified by another account.',
+            });
+        }
+
+        // Fetch LeetCode profile - check canonical username and realName (Display Name)
         const profileQuery = `
         query getUserProfile($username: String!) {
             matchedUser(username: $username) {
+                username
                 profile {
                     realName
                 }
@@ -86,34 +161,110 @@ const verifyLeetCode = async (req, res) => {
 
         const lcResponse = await axios.post('https://leetcode.com/graphql', {
             query: profileQuery,
-            variables: { username: user.leetcodeUsername }
+            variables: { username: pendingUsername },
         });
 
-        const displayName = lcResponse.data.data.matchedUser?.profile?.realName || '';
-
-        // Check if verification code is in display name
-        if (!displayName.includes(user.leetcodeVerificationCode)) {
-            return res.status(400).json({
+        const matchedUser = lcResponse.data?.data?.matchedUser;
+        if (!matchedUser) {
+            return res.status(404).json({
                 success: false,
-                error: `Verification code "${user.leetcodeVerificationCode}" not found in your LeetCode Display Name. Please add it temporarily and try again.`
+                error: 'LeetCode username not found. Please start verification again.',
             });
         }
 
-        // Verified! Mark as verified
-        await User.findByIdAndUpdate(req.user.id, {
+        const canonicalUsername = matchedUser.username || pendingUsername;
+        const displayName = matchedUser.profile?.realName || '';
+
+        if (!displayName.includes(pendingCode)) {
+            return res.status(400).json({
+                success: false,
+                error: `Verification code "${pendingCode}" not found in your LeetCode Display Name. Please add it temporarily and try again.`,
+            });
+        }
+
+        // Re-check uniqueness against LeetCode's canonical username casing
+        const canonicalOwner = await User.findOne({
+            _id: { $ne: req.user.id },
             leetcodeVerified: true,
-            leetcodeVerificationCode: null,
-            leetcodeVerificationExpiry: null
-        });
+            leetcodeUsername: { $regex: buildExactCaseInsensitiveRegex(canonicalUsername) },
+        }).select('_id');
+
+        if (canonicalOwner) {
+            return res.status(409).json({
+                success: false,
+                error: 'This LeetCode username is already verified by another account.',
+            });
+        }
+
+        // Single atomic conditional update guarding against concurrent verify or changed pending state
+        const updatedUser = await User.findOneAndUpdate(
+            {
+                _id: req.user.id,
+                leetcodePendingUsername: pendingUsername,
+                leetcodeVerificationCode: pendingCode,
+                leetcodeVerified: { $ne: true },
+            },
+            {
+                $set: {
+                    leetcodeUsername: canonicalUsername,
+                    leetcodeVerified: true,
+                    leetcodePendingUsername: null,
+                    leetcodeVerificationCode: null,
+                    leetcodeVerificationExpiry: null,
+                    leetcodeResetNotice: false,
+                },
+            },
+            { new: true }
+        );
+
+        if (!updatedUser) {
+            return res.status(409).json({
+                success: false,
+                error: 'Verification state changed or was already completed. Please refresh and try again.',
+            });
+        }
 
         res.status(200).json({
             success: true,
             message: 'LeetCode account verified successfully!',
-            username: user.leetcodeUsername
+            username: updatedUser.leetcodeUsername,
         });
-
     } catch (error) {
         console.error('Verify LeetCode error:', error.message);
+        res.status(500).json({ success: false, error: 'Server Error' });
+    } finally {
+        verifyingUsers.delete(userId);
+    }
+};
+
+// @desc    Cancel pending LeetCode verification
+// @route   POST /api/v1/leetcode/cancel-verification
+// @access  Private
+const cancelVerification = async (req, res) => {
+    try {
+        await User.findByIdAndUpdate(req.user.id, {
+            $set: {
+                leetcodePendingUsername: null,
+                leetcodeVerificationCode: null,
+                leetcodeVerificationExpiry: null,
+            },
+        });
+        res.status(200).json({ success: true, message: 'Pending LeetCode verification cancelled' });
+    } catch {
+        res.status(500).json({ success: false, error: 'Server Error' });
+    }
+};
+
+// @desc    Dismiss one-time migration reset notice
+// @route   POST /api/v1/leetcode/dismiss-reset-notice
+// @access  Private
+const dismissResetNotice = async (req, res) => {
+    try {
+        await User.findByIdAndUpdate(req.user.id, {
+            $set: { leetcodeResetNotice: false },
+        });
+        res.status(200).json({ success: true });
+    } catch {
         res.status(500).json({ success: false, error: 'Server Error' });
     }
 };
@@ -124,26 +275,17 @@ const verifyLeetCode = async (req, res) => {
 const unlinkLeetCode = async (req, res) => {
     try {
         await User.findByIdAndUpdate(req.user.id, {
-            leetcodeUsername: null,
-            leetcodeVerified: false,
-            leetcodeVerificationCode: null,
-            leetcodeVerificationExpiry: null
+            $set: {
+                leetcodeUsername: null,
+                leetcodeVerified: false,
+                leetcodePendingUsername: null,
+                leetcodeVerificationCode: null,
+                leetcodeVerificationExpiry: null,
+                leetcodeResetNotice: false,
+            },
         });
         res.status(200).json({ success: true, message: 'LeetCode account unlinked' });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'Server Error' });
-    }
-};
-
-// @desc    Update LeetCode Username (deprecated, use initiateVerification instead)
-// @route   POST /api/v1/leetcode/username
-// @access  Private
-const updateUsername = async (req, res) => {
-    try {
-        const { username } = req.body;
-        const user = await User.findByIdAndUpdate(req.user.id, { leetcodeUsername: username }, { new: true });
-        res.status(200).json({ success: true, data: user });
-    } catch (error) {
+    } catch {
         res.status(500).json({ success: false, error: 'Server Error' });
     }
 };
@@ -153,8 +295,8 @@ const updateUsername = async (req, res) => {
 // @access  Private
 const getAnalytics = async (req, res) => {
     try {
-        const user = await User.findById(req.user.id);
-        if (!user.leetcodeUsername) {
+        const user = await User.findById(req.user.id).select('leetcodeUsername leetcodeVerified');
+        if (!user || user.leetcodeVerified !== true || !user.leetcodeUsername) {
             return res.status(400).json({ success: false, error: 'LeetCode username not linked' });
         }
 
@@ -339,4 +481,11 @@ async function fetchRecommendations(tagSlug) {
     }
 }
 
-module.exports = { updateUsername, getAnalytics, initiateVerification, verifyLeetCode, unlinkLeetCode };
+module.exports = {
+    getAnalytics,
+    initiateVerification,
+    verifyLeetCode,
+    cancelVerification,
+    dismissResetNotice,
+    unlinkLeetCode,
+};
