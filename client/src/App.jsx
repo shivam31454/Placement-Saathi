@@ -19,7 +19,7 @@ const LearningDashboard = lazy(() => import('./pages/learning/LearningDashboard'
 const SubjectView = lazy(() => import('./pages/learning/SubjectView'));
 const PracticeArena = lazy(() => import('./pages/learning/PracticeArena'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
-const DesignSystem = lazy(() => import('./pages/DesignSystem'));
+const DesignSystem = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystem')) : null;
 const Licenses = lazy(() => import('./pages/Licenses'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -134,7 +134,7 @@ function App() {
 
         {/* Public & Design System Routes */}
         <Route path="/" element={<LandingPage />} />
-        <Route path="/design-system" element={<DesignSystem />} />
+        {import.meta.env.DEV && <Route path="/design-system" element={<DesignSystem />} />}
         <Route path="/licenses" element={<Licenses />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
