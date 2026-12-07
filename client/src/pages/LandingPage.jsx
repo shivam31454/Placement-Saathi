@@ -273,6 +273,7 @@ export default function LandingPage() {
           <nav aria-label="Footer">
             <a href="#interview">mock interview</a>
             <a href="#analysis">problem analysis</a>
+            <Link to="/licenses">licenses</Link>
             <Link to="/login">sign in</Link>
             <Link to="/signup">sign up</Link>
           </nav>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -18,11 +18,22 @@ import {
   EmptyState,
   Input,
   Modal,
+  Skeleton,
   ThemeToggle,
   Window,
   useConfirm,
   useToast,
 } from '../../components/ui';
+import useLipSync from '../../hooks/useLipSync';
+
+const InterviewerAvatar = lazy(() => import('../../components/interview/InterviewerAvatar'));
+
+const VIEW_MODE_KEY = 'mock_view_mode';
+
+const getInitialViewMode = () => {
+  if (typeof window === 'undefined') return '3d';
+  return localStorage.getItem(VIEW_MODE_KEY) === 'simple' ? 'simple' : '3d';
+};
 
 const PERSONAS = [
   {
@@ -64,6 +75,13 @@ const AIMockInterview = () => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [selectedGender, setSelectedGender] = useState(null); // 'male' or 'female'
   const [sessionStartMs, setSessionStartMs] = useState(null);
+  const [viewMode, setViewMode] = useState(getInitialViewMode);
+  const [isGreeting, setIsGreeting] = useState(false);
+
+  const lipSync = useLipSync();
+  const lipSyncDriveUtterance = lipSync.driveFromUtterance;
+  const lipSyncStop = lipSync.stop;
+  const greetingTimerRef = useRef(null);
 
   const isStartedRef = useRef(false);
   const isSpeakingRef = useRef(false);
@@ -162,6 +180,7 @@ const AIMockInterview = () => {
     return () => {
       stopMediaStream();
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -169,9 +188,10 @@ const AIMockInterview = () => {
           // Ignore stop errors during cleanup
         }
       }
+      lipSyncStop();
       if (synth) synth.cancel();
     };
-  }, [stopMediaStream]);
+  }, [stopMediaStream, lipSyncStop]);
 
   const startRecording = async () => {
     try {
@@ -277,8 +297,9 @@ const AIMockInterview = () => {
       }
     };
 
+    lipSyncDriveUtterance(utterance, text);
     synth.speak(utterance);
-  }, []);
+  }, [lipSyncDriveUtterance]);
 
   const addMessage = useCallback((sender, text) => {
     setMessages((prev) => [...prev, { sender, text, timestamp: new Date() }]);
@@ -292,6 +313,9 @@ const AIMockInterview = () => {
     setSessionStartMs(Date.now());
     setIsStarted(true);
     isStartedRef.current = true;
+    setIsGreeting(true);
+    if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
+    greetingTimerRef.current = setTimeout(() => setIsGreeting(false), 2200);
 
     startRecording();
 
@@ -306,6 +330,8 @@ const AIMockInterview = () => {
     isStartedRef.current = false;
     setIsListening(false);
     setIsSpeaking(false);
+    setIsGreeting(false);
+    if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
     stopRecording();
     setSelectedGender(null);
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
@@ -316,6 +342,7 @@ const AIMockInterview = () => {
         // Ignore stop errors
       }
     }
+    lipSyncStop();
     if (synthRef.current) synthRef.current.cancel();
     toast({
       title: 'Interview session ended',
@@ -405,15 +432,23 @@ const AIMockInterview = () => {
     }
   };
 
+  const toggleViewMode = () => {
+    setViewMode((prev) => {
+      const next = prev === '3d' ? 'simple' : '3d';
+      localStorage.setItem(VIEW_MODE_KEY, next);
+      return next;
+    });
+  };
+
   const activePersona = PERSONAS.find((p) => p.id === selectedGender) || PERSONAS[0];
 
   const stageState = isSpeaking
-    ? { label: 'speaking', ring: 'border-accent ring-2 ring-accent/40', badge: 'accent', waveClass: 'is-speaking' }
+    ? { mode: 'speaking', label: 'speaking', ring: 'border-accent ring-2 ring-accent/40', badge: 'accent', waveClass: 'is-speaking' }
     : isLoading
-    ? { label: 'thinking', ring: 'border-warn ring-2 ring-warn/40', badge: 'warn', waveClass: 'is-thinking' }
+    ? { mode: 'thinking', label: 'thinking', ring: 'border-warn ring-2 ring-warn/40', badge: 'warn', waveClass: 'is-thinking' }
     : isListening
-    ? { label: 'listening to you', ring: 'border-good ring-2 ring-good/40', badge: 'good', waveClass: 'is-listening' }
-    : { label: 'ready', ring: 'border-line', badge: 'neutral', waveClass: '' };
+    ? { mode: 'listening', label: 'listening to you', ring: 'border-good ring-2 ring-good/40', badge: 'good', waveClass: 'is-listening' }
+    : { mode: 'ready', label: 'ready', ring: 'border-line', badge: 'neutral', waveClass: '' };
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
@@ -505,38 +540,100 @@ const AIMockInterview = () => {
               <Window
                 filename="interview.stage"
                 className="flex-1 flex flex-col"
-                bodyClassName="flex-1 flex flex-col items-center justify-center py-10 px-6 text-center"
+                bodyClassName="flex-1 flex flex-col items-center justify-between py-5 px-4 sm:px-6 text-center gap-4"
                 headerRight={
                   <Badge variant={stageState.badge}>{stageState.label}</Badge>
                 }
               >
-                <div
-                  className={`w-28 h-28 rounded-full border-2 bg-panel-2 flex items-center justify-center mb-5 transition-colors ${stageState.ring}`}
-                >
-                  <span className="font-mono text-3xl font-bold text-ink">
-                    {activePersona.name.charAt(0)}
-                  </span>
+                <div className="w-full flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex rounded-lg border border-line bg-panel-2 p-0.5" role="group" aria-label="Switch interviewer persona">
+                    {PERSONAS.map((persona) => {
+                      const isActive = activePersona.id === persona.id;
+                      return (
+                        <button
+                          key={persona.id}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            setSelectedGender(persona.id);
+                            selectedGenderRef.current = persona.id;
+                          }}
+                          className={`px-2.5 py-1 rounded-md font-mono text-xs transition-colors ${
+                            isActive
+                              ? 'bg-panel text-accent font-bold border border-accent/50'
+                              : 'text-muted hover:text-ink border border-transparent'
+                          }`}
+                        >
+                          {persona.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={toggleViewMode}
+                    aria-pressed={viewMode === '3d'}
+                    aria-label={viewMode === '3d' ? 'Switch to simple avatar view' : 'Switch to 3D avatar view'}
+                    className="px-2.5 py-1 rounded-lg border border-line bg-panel-2 font-mono text-xs text-ink hover:border-accent transition-colors"
+                  >
+                    view: {viewMode === '3d' ? '3D' : 'simple'}
+                  </button>
                 </div>
 
-                <h2 className="font-sans text-2xl font-bold text-ink">
-                  {activePersona.name}
-                </h2>
-                <p className="font-mono text-xs text-muted mt-1 mb-6">
-                  {activePersona.role} · {stageState.label}
-                </p>
-
-                <div
-                  className={`ide-stage-wave ${stageState.waveClass}`}
-                  aria-hidden="true"
-                >
-                  {Array.from({ length: WAVE_BAR_COUNT }).map((_, i) => (
-                    <span key={i} />
-                  ))}
+                <div className="w-full flex-1 flex flex-col items-center justify-center">
+                  {viewMode === '3d' ? (
+                    <div className="w-full max-w-[440px] aspect-[4/3] min-h-[250px] sm:min-h-[300px]">
+                      <Suspense
+                        fallback={
+                          <div className={`w-full h-full rounded-xl border-2 bg-panel-2 p-4 flex flex-col items-center justify-center gap-3 ${stageState.ring}`}>
+                            <Skeleton className="w-32 h-32 rounded-full" />
+                            <Skeleton className="w-40 h-4" />
+                          </div>
+                        }
+                      >
+                        <InterviewerAvatar
+                          personaId={activePersona.id}
+                          name={activePersona.name}
+                          stateMode={stageState.mode}
+                          isGreeting={isGreeting}
+                          lipSync={lipSync}
+                          ringClass={stageState.ring}
+                        />
+                      </Suspense>
+                    </div>
+                  ) : (
+                    <div
+                      className={`w-28 h-28 rounded-full border-2 bg-panel-2 flex items-center justify-center my-6 transition-colors ${stageState.ring}`}
+                    >
+                      <span className="font-mono text-3xl font-bold text-ink">
+                        {activePersona.name.charAt(0)}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
-                <p className="font-mono text-xs text-muted mt-6 max-w-sm">
-                  Speak naturally or type in the transcript panel. Five seconds of silence submits your spoken answer automatically.
-                </p>
+                <div className="w-full flex flex-col items-center">
+                  <h2 className="font-sans text-xl sm:text-2xl font-bold text-ink">
+                    {activePersona.name}
+                  </h2>
+                  <p className="font-mono text-xs text-muted mt-1 mb-3">
+                    {activePersona.role} · {stageState.label}
+                  </p>
+
+                  <div
+                    className={`ide-stage-wave ${stageState.waveClass}`}
+                    aria-hidden="true"
+                  >
+                    {Array.from({ length: WAVE_BAR_COUNT }).map((_, i) => (
+                      <span key={i} />
+                    ))}
+                  </div>
+
+                  <p className="font-mono text-xs text-muted mt-4 max-w-sm">
+                    Speak naturally or type in the transcript panel. Five seconds of silence submits your spoken answer automatically.
+                  </p>
+                </div>
               </Window>
             )}
           </div>
