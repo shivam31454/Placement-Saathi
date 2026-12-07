@@ -8,17 +8,23 @@ const router = express.Router();
 const { protect } = require('../middleware/auth');
 
 // Setup Uploads Directory
-const uploadDir = 'uploads/';
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir);
-}
+const uploadDir = path.resolve(__dirname, '../uploads');
+const ensureUploadDir = () => {
+    fs.mkdirSync(uploadDir, { recursive: true });
+};
+ensureUploadDir();
 
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
-        cb(null, uploadDir)
+        try {
+            ensureUploadDir();
+            cb(null, uploadDir);
+        } catch (err) {
+            cb(err);
+        }
     },
     filename: function (req, file, cb) {
-        cb(null, Date.now() + '-' + file.originalname)
+        cb(null, Date.now() + '-' + file.originalname);
     }
 });
 
