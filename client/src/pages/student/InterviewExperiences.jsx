@@ -1,190 +1,497 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Card from '../../components/ui/Card';
-import Button from '../../components/ui/Button';
-import { Search, Filter, ThumbsUp, MessageSquare, Briefcase, Calendar, User, ChevronRight, ArrowLeft, Tag, Loader2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Briefcase,
+  Calendar,
+  ChevronRight,
+  Plus,
+  RefreshCw,
+  Search,
+  Tag,
+  ThumbsUp,
+  User,
+} from 'lucide-react';
 import api from '../../services/api';
+import useAuthStore from '../../store/useAuthStore';
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Skeleton,
+  Tabs,
+  Textarea,
+  Window,
+  useToast,
+} from '../../components/ui';
 
-const InterviewExperiences = () => {
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filter, setFilter] = useState('All');
-    const [experiences, setExperiences] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState(null);
+const slugify = (text = 'story') =>
+  text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '') || 'story';
 
-    useEffect(() => {
-        fetchExperiences();
-    }, [filter]); // Re-fetch when filter changes (if backend supports it, or filter locally)
-
-    const fetchExperiences = async () => {
-        setIsLoading(true);
-        try {
-            // Construct query params
-            // Construct query params
-            let url = '/experiences';
-            if (filter !== 'All') {
-                url += `?status=${filter}`;
-            }
-
-            const response = await api.get(url);
-            setExperiences(response.data.data);
-            setError(null);
-        } catch (err) {
-            console.error("Error fetching experiences:", err);
-            setError("Failed to load experiences. Please try again later.");
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    // Filter locally for search term (since backend search implementation might be simple)
-    const filteredExperiences = experiences.filter(exp =>
-        exp.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        exp.role.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-
-    return (
-        <div className="min-h-screen bg-slate-50 dark:bg-dark-bg transition-colors duration-300 p-6 md:p-8">
-            <div className="max-w-7xl mx-auto">
-                <Link to="/dashboard" className="inline-flex items-center text-slate-500 hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400 transition-colors mb-6 group">
-                    <ArrowLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
-                    Back to Dashboard
-                </Link>
-
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4">
-                    <div>
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 text-xs font-bold uppercase tracking-wider mb-3"
-                        >
-                            <Briefcase className="w-3 h-3" /> Community Insights
-                        </motion.div>
-                        <h1 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-2">Interview Experiences</h1>
-                        <p className="text-slate-500 dark:text-slate-400 text-lg">Learn from the community. Real stories, real questions, real success.</p>
-                    </div>
-
-                    <Button icon={Briefcase} className="shadow-lg shadow-primary-500/20" onClick={() => alert("Feature coming soon: Share your experience!")}>
-                        Share Your Experience
-                    </Button>
-                </div>
-
-                {/* Search & Filter */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-                    <div className="md:col-span-3 relative">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-                        <input
-                            type="text"
-                            placeholder="Search by company (e.g., 'Amazon') or role..."
-                            className="w-full pl-12 pr-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none transition-all"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-                    <div className="relative">
-                        <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <select
-                            className="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 outline-none appearance-none cursor-pointer"
-                            value={filter}
-                            onChange={(e) => setFilter(e.target.value)}
-                        >
-                            <option value="All">All Status</option>
-                            <option value="Selected">Selected</option>
-                            <option value="Rejected">Rejected</option>
-                        </select>
-                    </div>
-                </div>
-
-                {/* Content Area */}
-                {isLoading ? (
-                    <div className="flex justify-center items-center py-20">
-                        <Loader2 className="w-10 h-10 text-primary-600 animate-spin" />
-                    </div>
-                ) : error ? (
-                    <div className="text-center py-20 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
-                        <p className="text-red-600 dark:text-red-400 mb-4">{error}</p>
-                        <Button onClick={fetchExperiences} variant="outline" className="border-red-200 hover:bg-red-100">Try Again</Button>
-                    </div>
-                ) : (
-                    <>
-                        {/* Experiences Grid */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <AnimatePresence>
-                                {filteredExperiences.map((exp, index) => (
-                                    <motion.div
-                                        key={exp._id} // Use MongoDB _id
-                                        initial={{ opacity: 0, y: 20 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, scale: 0.95 }}
-                                        transition={{ delay: index * 0.1 }}
-                                    >
-                                        <ExperienceCard experience={exp} />
-                                    </motion.div>
-                                ))}
-                            </AnimatePresence>
-                        </div>
-
-                        {filteredExperiences.length === 0 && (
-                            <div className="text-center py-20">
-                                <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
-                                    <Search className="w-8 h-8 text-slate-400" />
-                                </div>
-                                <h3 className="text-lg font-bold text-slate-900 dark:text-white">No experiences found</h3>
-                                <p className="text-slate-500 dark:text-slate-400">Be the first to share your experience!</p>
-                            </div>
-                        )}
-                    </>
-                )}
-            </div>
-        </div>
-    );
+const outcomeVariant = (status) => {
+  if (status === 'Selected') return 'good';
+  if (status === 'Rejected') return 'bad';
+  return 'warn';
 };
 
-const ExperienceCard = ({ experience }) => (
-    <Card hover className="p-6 h-full flex flex-col group cursor-pointer border-t-4 border-t-transparent hover:border-t-primary-500 transition-all">
-        <div className="flex justify-between items-start mb-4">
-            <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl flex items-center justify-center shadow-sm">
-                    <span className="font-bold text-xl text-primary-600">{experience.company.charAt(0)}</span>
+const difficultyVariant = (difficulty) => {
+  if (difficulty === 'Easy') return 'good';
+  if (difficulty === 'Medium') return 'warn';
+  if (difficulty === 'Hard') return 'bad';
+  return 'neutral';
+};
+
+const createInitialShareForm = (authorName = '') => ({
+  company: '',
+  role: '',
+  author: authorName,
+  batch: '',
+  difficulty: 'Medium',
+  offerStatus: 'Selected',
+  tags: '',
+  content: '',
+});
+
+const InterviewExperiences = () => {
+  const { user } = useAuthStore();
+  const { toast } = useToast();
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [experiences, setExperiences] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // Reader & Share Modals
+  const [readingExp, setReadingExp] = useState(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareForm, setShareForm] = useState(() => createInitialShareForm(user?.name || ''));
+  const [shareErrors, setShareErrors] = useState({});
+  const [submittingShare, setSubmittingShare] = useState(false);
+
+  const fetchExperiences = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      let url = '/experiences';
+      if (filter !== 'All') {
+        url += `?status=${filter}`;
+      }
+      const response = await api.get(url);
+      setExperiences(response.data?.data || []);
+    } catch (err) {
+      console.error('Error fetching experiences:', err);
+      setError('Failed to load interview experiences. Try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => {
+    fetchExperiences();
+  }, [fetchExperiences]);
+
+  const openShareModal = () => {
+    setShareForm(createInitialShareForm(user?.name || ''));
+    setShareErrors({});
+    setShareOpen(true);
+  };
+
+  const handleShareChange = (e) => {
+    const { name, value } = e.target;
+    setShareForm((prev) => ({ ...prev, [name]: value }));
+    if (shareErrors[name]) {
+      setShareErrors((prev) => ({ ...prev, [name]: '' }));
+    }
+  };
+
+  const validateShare = () => {
+    const errs = {};
+    if (!shareForm.company.trim()) errs.company = 'Company name is required.';
+    if (!shareForm.role.trim()) errs.role = 'Role is required.';
+    if (!shareForm.author.trim()) errs.author = 'Author name is required.';
+    if (!shareForm.content.trim() || shareForm.content.trim().length < 20) {
+      errs.content = 'Share at least 20 characters about your rounds.';
+    }
+    setShareErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleShareSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateShare()) return;
+
+    setSubmittingShare(true);
+    try {
+      const tagsArray = shareForm.tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      const payload = {
+        company: shareForm.company.trim(),
+        role: shareForm.role.trim(),
+        author: shareForm.author.trim(),
+        batch: shareForm.batch.trim() || undefined,
+        difficulty: shareForm.difficulty,
+        offerStatus: shareForm.offerStatus,
+        tags: tagsArray,
+        content: shareForm.content.trim(),
+      };
+
+      const res = await api.post('/experiences', payload);
+      if (res.data?.success) {
+        toast({
+          title: 'Experience published',
+          description: `${payload.company} story added to the community feed.`,
+          variant: 'good',
+        });
+        setShareOpen(false);
+        await fetchExperiences();
+      }
+    } catch (err) {
+      console.error('Error submitting experience:', err);
+      const apiErr = err.response?.data?.error;
+      const msg = Array.isArray(apiErr)
+        ? apiErr.join(', ')
+        : apiErr || 'Could not publish experience. Try again.';
+      toast({
+        title: 'Publish failed',
+        description: msg,
+        variant: 'bad',
+      });
+    } finally {
+      setSubmittingShare(false);
+    }
+  };
+
+  const filteredExperiences = experiences.filter(
+    (exp) =>
+      exp.company?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      exp.role?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="max-w-content mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <PageHeader
+        eyebrow="// experiences.feed"
+        title="Interview Experiences"
+        description="Real rounds, questions asked, and outcomes shared by students."
+        breadcrumbs={[
+          { label: 'dashboard', to: '/dashboard' },
+          { label: 'experiences' },
+        ]}
+        actions={
+          <Button icon={Plus} onClick={openShareModal}>
+            Share your experience
+          </Button>
+        }
+      />
+
+      {/* Search & Filter Chips */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="flex-1 max-w-xl">
+          <Input
+            label="Search company or role"
+            placeholder="Search by company (e.g. Amazon) or role..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="font-mono text-xs uppercase tracking-wider text-muted">
+            Outcome filter
+          </span>
+          <Tabs
+            value={filter}
+            onChange={setFilter}
+            items={[
+              { value: 'All', label: 'All' },
+              { value: 'Selected', label: 'Selected' },
+              { value: 'Rejected', label: 'Rejected' },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Content */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-56 w-full" />
+          ))}
+        </div>
+      ) : error ? (
+        <Window filename="experiences.error">
+          <EmptyState
+            icon={RefreshCw}
+            eyebrow="// fetch failed"
+            title="Could not load experiences"
+            description={error}
+            actionLabel="Try again"
+            onAction={fetchExperiences}
+          />
+        </Window>
+      ) : filteredExperiences.length === 0 ? (
+        <Window filename="experiences.feed">
+          <EmptyState
+            icon={searchTerm || filter !== 'All' ? Search : Briefcase}
+            eyebrow="// no stories"
+            title="No experiences found"
+            description="Adjust your search/filter or share the first interview story."
+            actionLabel={searchTerm || filter !== 'All' ? 'Reset filters' : 'Share your experience'}
+            onAction={() => {
+              if (searchTerm || filter !== 'All') {
+                setSearchTerm('');
+                setFilter('All');
+              } else {
+                openShareModal();
+              }
+            }}
+          />
+        </Window>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {filteredExperiences.map((exp) => (
+            <Window
+              key={exp._id}
+              filename={`${slugify(exp.company)}.story`}
+              className="flex flex-col"
+              bodyClassName="flex flex-col flex-1 gap-4"
+              headerRight={
+                <Badge variant={outcomeVariant(exp.offerStatus)}>
+                  {exp.offerStatus}
+                </Badge>
+              }
+            >
+              <div className="flex items-center gap-3">
+                <Avatar name={exp.company} size="lg" />
+                <div className="min-w-0">
+                  <h2 className="font-sans text-lg font-bold text-ink truncate">
+                    {exp.company}
+                  </h2>
+                  <p className="font-sans text-sm text-muted truncate">{exp.role}</p>
                 </div>
-                <div>
-                    <h3 className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-primary-600 transition-colors">{experience.company}</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{experience.role}</p>
-                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs text-muted">
+                <span className="inline-flex items-center gap-1">
+                  <User className="w-3.5 h-3.5" aria-hidden="true" />
+                  {exp.author}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                  {new Date(exp.date).toLocaleDateString()}
+                </span>
+                <Badge variant={difficultyVariant(exp.difficulty)}>
+                  {exp.difficulty}
+                </Badge>
+              </div>
+
+              <p className="font-sans text-sm text-ink/90 line-clamp-3 flex-1 leading-relaxed">
+                {exp.content}
+              </p>
+
+              <div className="pt-3 border-t border-line flex items-center justify-between gap-3">
+                <span
+                  className="inline-flex items-center gap-1.5 font-mono text-xs text-muted"
+                  aria-label={`${exp.likes || 0} likes`}
+                >
+                  <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{exp.likes || 0}</span>
+                </span>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setReadingExp(exp)}
+                >
+                  <span>Read full story</span>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Button>
+              </div>
+            </Window>
+          ))}
+        </div>
+      )}
+
+      {/* Reader Modal */}
+      <Modal
+        isOpen={Boolean(readingExp)}
+        onClose={() => setReadingExp(null)}
+        filename={readingExp ? `${slugify(readingExp.company)}.story` : 'story.md'}
+        title={readingExp ? `${readingExp.company} — ${readingExp.role}` : ''}
+        size="lg"
+        footer={
+          <Button variant="secondary" size="sm" onClick={() => setReadingExp(null)}>
+            Close
+          </Button>
+        }
+      >
+        {readingExp && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={outcomeVariant(readingExp.offerStatus)}>
+                {readingExp.offerStatus}
+              </Badge>
+              <Badge variant={difficultyVariant(readingExp.difficulty)}>
+                {readingExp.difficulty}
+              </Badge>
+              {readingExp.batch && (
+                <Badge variant="neutral">batch {readingExp.batch}</Badge>
+              )}
             </div>
-            <span className={`px-3 py-1 text-xs font-bold rounded-full uppercase ${experience.offerStatus === 'Selected'
-                ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
-                : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'
-                }`}>
-                {experience.offerStatus}
-            </span>
-        </div>
 
-        <div className="flex items-center gap-4 mb-4 text-xs text-slate-500 dark:text-slate-400">
-            <span className="flex items-center gap-1"><User className="w-3 h-3" /> {experience.author}</span>
-            <span className="flex items-center gap-1"><Calendar className="w-3 h-3" /> {new Date(experience.date).toLocaleDateString()}</span>
-            <span className="flex items-center gap-1"><Tag className="w-3 h-3" /> {experience.difficulty}</span>
-        </div>
-
-        <p className="text-slate-600 dark:text-slate-300 text-sm mb-6 line-clamp-3">
-            {experience.content.substring(0, 150)}...
-        </p>
-
-        <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-            <div className="flex gap-4">
-                <button className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-primary-600 transition-colors">
-                    <ThumbsUp className="w-4 h-4" /> {experience.likes}
-                </button>
-                <button className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-primary-600 transition-colors">
-                    <MessageSquare className="w-4 h-4" /> 0
-                </button>
+            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-muted pb-3 border-b border-line">
+              <span className="inline-flex items-center gap-1">
+                <User className="w-3.5 h-3.5" aria-hidden="true" />
+                {readingExp.author}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                {new Date(readingExp.date).toLocaleDateString()}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+                {readingExp.likes || 0} likes
+              </span>
             </div>
-            <button className="flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700 transition-colors">
-                Read Full Story <ChevronRight className="w-3 h-3" />
-            </button>
-        </div>
-    </Card>
-);
+
+            <div className="font-sans text-sm text-ink leading-relaxed whitespace-pre-wrap">
+              {readingExp.content}
+            </div>
+
+            {readingExp.tags?.length > 0 && (
+              <div className="pt-3 border-t border-line flex flex-wrap items-center gap-2">
+                <Tag className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+                {readingExp.tags.map((tag, i) => (
+                  <Badge key={`${tag}-${i}`} variant="info">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Share Experience Modal */}
+      <Modal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        filename="share.experience"
+        title="Share your interview experience"
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setShareOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="share-experience-form"
+              size="sm"
+              isLoading={submittingShare}
+            >
+              Publish story
+            </Button>
+          </>
+        }
+      >
+        <form id="share-experience-form" onSubmit={handleShareSubmit} noValidate className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Company"
+              name="company"
+              placeholder="e.g. Amazon"
+              value={shareForm.company}
+              onChange={handleShareChange}
+              error={shareErrors.company}
+              required
+            />
+            <Input
+              label="Role"
+              name="role"
+              placeholder="e.g. SDE Intern"
+              value={shareForm.role}
+              onChange={handleShareChange}
+              error={shareErrors.role}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Your name"
+              name="author"
+              placeholder="Author name"
+              value={shareForm.author}
+              onChange={handleShareChange}
+              error={shareErrors.author}
+              required
+            />
+            <Input
+              label="Batch (optional)"
+              name="batch"
+              placeholder="e.g. 2026"
+              value={shareForm.batch}
+              onChange={handleShareChange}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Select
+              label="Difficulty"
+              name="difficulty"
+              value={shareForm.difficulty}
+              onChange={handleShareChange}
+            >
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </Select>
+            <Select
+              label="Outcome"
+              name="offerStatus"
+              value={shareForm.offerStatus}
+              onChange={handleShareChange}
+            >
+              <option value="Selected">Selected</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Pending">Pending</option>
+            </Select>
+          </div>
+
+          <Input
+            label="Tags (comma-separated, optional)"
+            name="tags"
+            placeholder="DSA, DBMS, System Design"
+            value={shareForm.tags}
+            onChange={handleShareChange}
+          />
+
+          <Textarea
+            label="Interview rounds and questions"
+            name="content"
+            rows={5}
+            placeholder="Describe each round, topics covered, and advice for peers..."
+            value={shareForm.content}
+            onChange={handleShareChange}
+            error={shareErrors.content}
+            required
+          />
+        </form>
+      </Modal>
+    </div>
+  );
+};
 
 export default InterviewExperiences;
