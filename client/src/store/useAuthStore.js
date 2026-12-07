@@ -62,10 +62,10 @@ const useAuthStore = create((set) => ({
         set({ user: null, token: null, isAuthenticated: false });
     },
 
-    // Load User (Check if token is valid)
+    // Load User (Check if token is valid on app boot)
     loadUser: async () => {
         const token = localStorage.getItem('token');
-        if (!token) return;
+        if (!token) return null;
 
         set({ isLoading: true });
         try {
@@ -75,7 +75,8 @@ const useAuthStore = create((set) => ({
                 isAuthenticated: true,
                 isLoading: false
             });
-        } catch (err) {
+            return res.data.data;
+        } catch {
             localStorage.removeItem('token');
             set({
                 user: null,
@@ -83,6 +84,24 @@ const useAuthStore = create((set) => ({
                 isAuthenticated: false,
                 isLoading: false
             });
+            return null;
+        }
+    },
+
+    // Silently refresh current user without toggling route-blocking isLoading
+    refreshUser: async () => {
+        const token = localStorage.getItem('token');
+        if (!token) return null;
+
+        try {
+            const res = await api.get('/auth/me');
+            set({
+                user: res.data.data,
+                isAuthenticated: true
+            });
+            return res.data.data;
+        } catch {
+            return null;
         }
     },
 }));

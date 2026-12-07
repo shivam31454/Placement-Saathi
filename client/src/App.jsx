@@ -19,9 +19,12 @@ const LearningDashboard = lazy(() => import('./pages/learning/LearningDashboard'
 const SubjectView = lazy(() => import('./pages/learning/SubjectView'));
 const PracticeArena = lazy(() => import('./pages/learning/PracticeArena'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
+const DesignSystem = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystem')) : null;
+const Licenses = lazy(() => import('./pages/Licenses'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 const AIChatWidget = lazy(() => import('./components/chat/AIChatWidget'));
-const ThemeToggle = lazy(() => import('./components/ui/ThemeToggle'));
+const StudentLayout = lazy(() => import('./components/layout/StudentLayout'));
 
 // Admin Components
 const AdminLayout = lazy(() => import('./components/AdminLayout'));
@@ -34,14 +37,13 @@ const ManageTests = lazy(() => import('./pages/admin/ManageTests'));
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, isAuthenticated, isLoading } = useAuthStore();
 
-  if (isLoading) return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  if (isLoading) return <LoadingSpinner fullScreen message="Checking session..." />;
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    // specific redirect based on role
     if (user?.role === 'admin') {
       return <Navigate to="/admin/dashboard" replace />;
     }
@@ -51,8 +53,6 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   return children;
 };
 
-
-
 function App() {
   const { loadUser } = useAuthStore();
   const location = useLocation();
@@ -61,6 +61,17 @@ function App() {
     loadUser();
   }, [loadUser]);
 
+  useEffect(() => {
+    const isLight = localStorage.getItem('theme') === 'light';
+    if (isLight) {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
+    } else {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    }
+  }, []);
+
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
@@ -68,52 +79,12 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        {/* Student Routes */}
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/test/:id/instructions"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <TestInstructions />
-            </ProtectedRoute>
-          }
-        />
+        {/* Standalone Student Routes */}
         <Route
           path="/test/:id/live"
           element={
             <ProtectedRoute allowedRoles={['student']}>
               <LiveTest />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/test/result/:id"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <TestResult />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/scan-resume"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <ResumeScan />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/experiences"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <InterviewExperiences />
             </ProtectedRoute>
           }
         />
@@ -126,31 +97,24 @@ function App() {
           }
         />
 
-        {/* Learning & Practice Routes */}
+        {/* Student & Learning Routes wrapped in StudentLayout */}
         <Route
-          path="/learning"
           element={
             <ProtectedRoute allowedRoles={['student']}>
-              <LearningDashboard />
+              <StudentLayout />
             </ProtectedRoute>
           }
-        />
-        <Route
-          path="/learning/:subjectId"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <SubjectView />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/practice/:topicId"
-          element={
-            <ProtectedRoute allowedRoles={['student']}>
-              <PracticeArena />
-            </ProtectedRoute>
-          }
-        />
+        >
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/test/:id/instructions" element={<TestInstructions />} />
+          <Route path="/test/result/:id" element={<TestResult />} />
+          <Route path="/scan-resume" element={<ResumeScan />} />
+          <Route path="/roadmap" element={<StudyRoadmap />} />
+          <Route path="/experiences" element={<InterviewExperiences />} />
+          <Route path="/learning" element={<LearningDashboard />} />
+          <Route path="/learning/:subjectId" element={<SubjectView />} />
+          <Route path="/practice/:topicId" element={<PracticeArena />} />
+        </Route>
 
         {/* Admin Routes */}
         <Route
@@ -168,8 +132,11 @@ function App() {
           <Route path="add-test" element={<AddTest />} />
         </Route>
 
-        {/* Landing Page */}
+        {/* Public & Design System Routes */}
         <Route path="/" element={<LandingPage />} />
+        {import.meta.env.DEV && <Route path="/design-system" element={<DesignSystem />} />}
+        <Route path="/licenses" element={<Licenses />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </AnimatePresence>
   );
@@ -181,7 +148,6 @@ function AppWrapper() {
       <Suspense fallback={<LoadingSpinner />}>
         <App />
         <AIChatWidget />
-        <ThemeToggle />
       </Suspense>
     </Router>
   );

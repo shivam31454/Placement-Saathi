@@ -1,0 +1,80 @@
+/* IDE Design System Tokens — Dark is default (:root / :root.dark), Light via :root.light */
+:root,
+:root.dark {
+  color-scheme: dark;
+  --bg: #0E1220;
+  --panel: #151A2C;
+  --panel2: #1B2136;
+  --line: #2A3250;
+  --text: #E7EAF6;
+  --muted: #8C95B3;
+  --cyan: #5FE3F0;
+  --cyan-ink: #07202A;
+  --green: #7EE787;
+  --amber: #FFC857;
+  --pink: #FF7EB6;
+  --violet: #B69CFF;
+  --header-bg: rgba(14, 18, 32, 0.94);
+  --win-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --head: 'Space Grotesk', 'Trebuchet MS', sans-serif;
+
+  /* RGB triplets for Tailwind opacity modifier support */
+  --ide-canvas: 14 18 32;
+  --ide-panel: 21 26 44;
+  --ide-panel2: 27 33 54;
+  --ide-line: 42 50 80;
+  --ide-ink: 231 234 246;
+  --ide-muted: 140 149 179;
+  --ide-accent: 95 227 240;
+  --ide-accent-ink: 7 32 42;
+  --ide-good: 126 231 135;
+  --ide-warn: 255 200 87;
+  --ide-bad: 255 126 182;
+  --ide-info: 182 156 255;
+
+  --ide-accent-soft: rgba(95, 227, 240, 0.12);
+  --ide-good-soft: rgba(126, 231, 135, 0.12);
+  --ide-warn-soft: rgba(255, 200, 87, 0.12);
+  --ide-bad-soft: rgba(255, 126, 182, 0.12);
+  --ide-info-soft: rgba(182, 156, 255, 0.12);
+}
+
+:root.light {
+  color-scheme: light;
+  --bg: #F4F6FB;
+  --panel: #FFFFFF;
+  --panel2: #EDF0F8;
+  --line: #D5DAEA;
+  --text: #141A33;
+  --muted: #5B6486;
+  --cyan: #09707D;
+  --cyan-ink: #FFFFFF;
+  --green: #16793D;
+  --amber: #945B00;
+  --pink: #C42B72;
+  --violet: #6A4FD6;
+  --header-bg: rgba(244, 246, 251, 0.94);
+  --win-shadow: 0 24px 60px rgba(20, 26, 51, 0.12);
+
+  /* RGB triplets for Tailwind opacity modifier support */
+  --ide-canvas: 244 246 251;
+  --ide-panel: 255 255 255;
+  --ide-panel2: 237 240 248;
+  --ide-line: 213 218 234;
+  --ide-ink: 20 26 51;
+  --ide-muted: 91 100 134;
+  --ide-accent: 9 112 125;
+  --ide-accent-ink: 255 255 255;
+  --ide-good: 22 121 61;
+  --ide-warn: 148 91 0;
+  --ide-bad: 196 43 114;
+  --ide-info: 106 79 214;
+
+  --ide-accent-soft: rgba(9, 112, 125, 0.1);
+  --ide-good-soft: rgba(22, 121, 61, 0.1);
+  --ide-warn-soft: rgba(148, 91, 0, 0.1);
+  --ide-bad-soft: rgba(196, 43, 114, 0.1);
+  --ide-info-soft: rgba(106, 79, 214, 0.1);
+}

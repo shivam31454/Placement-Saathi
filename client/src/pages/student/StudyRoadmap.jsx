@@ -1,93 +1,212 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CheckCircle2, Circle, Map, RefreshCw } from 'lucide-react';
 import api from '../../services/api';
-import { CheckCircle, Circle, ArrowRight, BookOpen, Map } from 'lucide-react';
+import useAuthStore from '../../store/useAuthStore';
+import {
+  Badge,
+  EmptyState,
+  PageHeader,
+  Progress,
+  Skeleton,
+  Window,
+} from '../../components/ui';
+
+const readSavedTasks = (storageKey) => {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const RoadmapTimeline = ({ storageKey, roadmap }) => {
+  const [completedTasks, setCompletedTasks] = useState(() => readSavedTasks(storageKey));
+
+  const toggleTask = (weekIndex, taskIndex) => {
+    const key = `${weekIndex}-${taskIndex}`;
+    setCompletedTasks((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const totalTasks = roadmap.reduce((acc, week) => acc + (week.tasks?.length || 0), 0);
+  const doneCount = roadmap.reduce((acc, week, wIdx) => {
+    const weekDone = (week.tasks || []).filter((_, tIdx) => completedTasks[`${wIdx}-${tIdx}`]).length;
+    return acc + weekDone;
+  }, 0);
+  const pct = totalTasks > 0 ? Math.round((doneCount / totalTasks) * 100) : 0;
+
+  return (
+    <div className="space-y-8">
+      <Window
+        filename="roadmap.progress"
+        headerRight={
+          <Badge variant={doneCount === totalTasks && totalTasks > 0 ? 'good' : 'accent'}>
+            {doneCount} of {totalTasks} tasks done
+          </Badge>
+        }
+      >
+        <Progress
+          label="Overall roadmap completion"
+          value={pct}
+          showValue
+          variant={doneCount === totalTasks && totalTasks > 0 ? 'good' : 'accent'}
+        />
+      </Window>
+
+      <div className="relative pl-6 sm:pl-8 border-l border-line space-y-6">
+        {roadmap.map((week, wIdx) => {
+          const weekTasks = week.tasks || [];
+          const weekDone = weekTasks.filter((_, tIdx) => completedTasks[`${wIdx}-${tIdx}`]).length;
+
+          return (
+            <div key={wIdx} className="relative">
+              <div
+                aria-hidden="true"
+                className="absolute -left-[37px] sm:-left-[45px] top-3 w-6 h-6 rounded-full border border-accent bg-panel flex items-center justify-center font-mono text-[10px] font-bold text-accent"
+              >
+                {String(week.week).padStart(2, '0')}
+              </div>
+
+              <Window
+                filename={`week-${String(week.week).padStart(2, '0')}.plan`}
+                headerRight={
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-muted">
+                      {weekDone}/{weekTasks.length}
+                    </span>
+                    <Badge variant="info">{week.focus}</Badge>
+                  </div>
+                }
+              >
+                <h2 className="font-sans text-lg font-bold text-ink mb-1">
+                  {week.title}
+                </h2>
+                <p className="font-sans text-sm text-muted mb-4">
+                  {week.description}
+                </p>
+
+                <div className="space-y-2">
+                  {weekTasks.map((task, tIdx) => {
+                    const isDone = Boolean(completedTasks[`${wIdx}-${tIdx}`]);
+                    return (
+                      <button
+                        key={tIdx}
+                        type="button"
+                        aria-pressed={isDone}
+                        onClick={() => toggleTask(wIdx, tIdx)}
+                        className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                          isDone
+                            ? 'bg-good-soft border-good/50'
+                            : 'bg-panel-2 border-line hover:border-accent'
+                        }`}
+                      >
+                        {isDone ? (
+                          <CheckCircle2 className="w-4 h-4 text-good shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                        )}
+                        <span
+                          className={`font-sans text-sm ${
+                            isDone ? 'text-muted line-through' : 'text-ink'
+                          }`}
+                        >
+                          {task}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Window>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 const StudyRoadmap = () => {
-    const [roadmap, setRoadmap] = useState([]);
-    const [loading, setLoading] = useState(true);
+  const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const [roadmap, setRoadmap] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-    // Simple local state for checked items (non-persistent for MVP)
-    const [completedTasks, setCompletedTasks] = useState({});
+  const userId = user?._id || user?.id;
+  const storageKey = userId ? `roadmap_done_${userId}` : 'roadmap_done_guest';
 
-    useEffect(() => {
-        const fetchRoadmap = async () => {
-            try {
-                const res = await api.get('/analytics/roadmap');
-                setRoadmap(res.data.data);
-            } catch (err) {
-                console.error("Failed to fetch roadmap", err);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchRoadmap();
-    }, []);
+  const fetchRoadmap = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.get('/analytics/roadmap');
+      setRoadmap(res.data?.data || []);
+    } catch (err) {
+      console.error('Failed to fetch roadmap', err);
+      setError(err.response?.data?.error || 'Could not load study roadmap.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-    const toggleTask = (weekIndex, taskIndex) => {
-        const key = `${weekIndex}-${taskIndex}`;
-        setCompletedTasks(prev => ({
-            ...prev,
-            [key]: !prev[key]
-        }));
-    };
+  useEffect(() => {
+    fetchRoadmap();
+  }, [fetchRoadmap]);
 
-    if (loading) return <div className="min-h-screen flex items-center justify-center">Loading Plan...</div>;
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <PageHeader
+        eyebrow="// study.roadmap"
+        title="Personalized Study Roadmap"
+        description="A week-by-week remediation plan generated from your test accuracy across CS subjects."
+        breadcrumbs={[
+          { label: 'dashboard', to: '/dashboard' },
+          { label: 'roadmap' },
+        ]}
+      />
 
-    return (
-        <div className="min-h-screen bg-gray-50 p-8">
-            <div className="max-w-3xl mx-auto">
-                <div className="text-center mb-10">
-                    <h1 className="text-3xl font-bold text-gray-800 flex items-center justify-center gap-3">
-                        <Map className="w-8 h-8 text-primary" /> Personalized Study Plan
-                    </h1>
-                    <p className="text-gray-500 mt-2">A tailored roadmap based on your recent performance analysis</p>
-                </div>
-
-                <div className="space-y-8 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
-                    {roadmap.map((week, wIdx) => (
-                        <div key={wIdx} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                            {/* Icon */}
-                            <div className="flex items-center justify-center w-10 h-10 rounded-full border-2 border-white bg-slate-300 group-[.is-active]:bg-primary group-[.is-active]:text-white text-slate-500 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
-                                <span className="font-bold">{week.week}</span>
-                            </div>
-
-                            {/* Card */}
-                            <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                                <div className="flex justify-between items-start mb-2">
-                                    <span className="font-bold text-lg text-gray-800">{week.title}</span>
-                                    <span className="px-2 py-0.5 text-xs font-bold rounded bg-indigo-50 text-indigo-700 uppercase tracking-wider">{week.focus}</span>
-                                </div>
-                                <p className="text-gray-500 text-sm mb-4">{week.description}</p>
-
-                                <div className="space-y-3">
-                                    {week.tasks.map((task, tIdx) => {
-                                        const isDone = completedTasks[`${wIdx}-${tIdx}`];
-                                        return (
-                                            <div
-                                                key={tIdx}
-                                                onClick={() => toggleTask(wIdx, tIdx)}
-                                                className={`flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer ${isDone ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-100 hover:border-indigo-200'
-                                                    }`}
-                                            >
-                                                {isDone ? (
-                                                    <CheckCircle className="w-5 h-5 text-green-600" />
-                                                ) : (
-                                                    <Circle className="w-5 h-5 text-gray-400" />
-                                                )}
-                                                <span className={`text-sm ${isDone ? 'text-gray-500 line-through' : 'text-gray-700'}`}>
-                                                    {task}
-                                                </span>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
+      {loading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full" />
         </div>
-    );
+      ) : error ? (
+        <Window filename="roadmap.error">
+          <EmptyState
+            icon={RefreshCw}
+            eyebrow="// fetch failed"
+            title="Could not load roadmap"
+            description={error}
+            actionLabel="Retry"
+            onAction={fetchRoadmap}
+          />
+        </Window>
+      ) : roadmap.length === 0 ? (
+        <Window filename="study.roadmap">
+          <EmptyState
+            icon={Map}
+            eyebrow="// empty"
+            title="No roadmap generated yet"
+            description="Complete a mock test on your dashboard so we can identify weak areas."
+            actionLabel="Go to dashboard"
+            onAction={() => navigate('/dashboard')}
+          />
+        </Window>
+      ) : (
+        <RoadmapTimeline key={storageKey} storageKey={storageKey} roadmap={roadmap} />
+      )}
+    </div>
+  );
 };
 
 export default StudyRoadmap;

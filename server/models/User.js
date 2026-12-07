@@ -16,13 +16,24 @@ const UserSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    leetcodePendingUsername: {
+        type: String,
+        default: null,
+        select: false
+    },
     leetcodeVerificationCode: {
         type: String,
-        default: null
+        default: null,
+        select: false
     },
     leetcodeVerificationExpiry: {
         type: Date,
-        default: null
+        default: null,
+        select: false
+    },
+    leetcodeResetNotice: {
+        type: Boolean,
+        default: false
     },
     aiInsights: {
         date: String,
