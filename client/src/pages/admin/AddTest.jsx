@@ -1,227 +1,453 @@
 import React, { useState } from 'react';
-import adminService from '../../services/adminService';
-import { Plus, Trash, Save } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import adminService from '../../services/adminService';
+import {
+    Window,
+    Input,
+    Textarea,
+    Select,
+    Button,
+    Badge,
+    PageHeader,
+    useConfirm,
+    useToast,
+} from '../../components/ui';
+import { Plus, Trash2, Copy, ArrowUp, ArrowDown, Save, ArrowLeft } from 'lucide-react';
+
+const createEmptyQuestion = () => ({
+    text: '',
+    options: [
+        { text: '', isCorrect: true },
+        { text: '', isCorrect: false },
+        { text: '', isCorrect: false },
+        { text: '', isCorrect: false },
+    ],
+    correctOptionIndex: 0,
+});
 
 const AddTest = () => {
     const navigate = useNavigate();
+    const confirm = useConfirm();
+    const { toast } = useToast();
+
     const [testDetails, setTestDetails] = useState({
         title: '',
         description: '',
         duration: 60,
-        subject: 'DBMS', // Default
+        subject: 'DBMS',
     });
 
-    const [questions, setQuestions] = useState([
-        {
-            text: '',
-            options: [
-                { text: '', isCorrect: false },
-                { text: '', isCorrect: false },
-                { text: '', isCorrect: false },
-                { text: '', isCorrect: false }
-            ],
-            correctOptionIndex: 0 // Helper to manage radio button state
-        }
-    ]);
+    const [questions, setQuestions] = useState([createEmptyQuestion()]);
+    const [errors, setErrors] = useState({});
+    const [submitting, setSubmitting] = useState(false);
+
+    const clearErrorKey = (key) => {
+        setErrors((prev) => {
+            if (!prev[key]) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+    };
 
     const handleTestChange = (e) => {
-        setTestDetails({ ...testDetails, [e.target.name]: e.target.value });
+        const { name, value } = e.target;
+        setTestDetails((prev) => ({ ...prev, [name]: value }));
+        clearErrorKey(name);
     };
 
     const handleQuestionChange = (index, field, value) => {
-        const newQuestions = [...questions];
-        newQuestions[index][field] = value;
-        setQuestions(newQuestions);
+        setQuestions((prev) =>
+            prev.map((q, idx) => (idx === index ? { ...q, [field]: value } : q))
+        );
+        clearErrorKey(`q-${index}-text`);
     };
 
     const handleOptionChange = (qIndex, oIndex, value) => {
-        const newQuestions = [...questions];
-        newQuestions[qIndex].options[oIndex].text = value;
-        setQuestions(newQuestions);
+        setQuestions((prev) =>
+            prev.map((q, idx) => {
+                if (idx !== qIndex) return q;
+                return {
+                    ...q,
+                    options: q.options.map((opt, optIdx) =>
+                        optIdx === oIndex ? { ...opt, text: value } : opt
+                    ),
+                };
+            })
+        );
+        clearErrorKey(`q-${qIndex}-opt-${oIndex}`);
     };
 
     const handleCorrectOptionChange = (qIndex, oIndex) => {
-        const newQuestions = [...questions];
-        // Reset all to false
-        newQuestions[qIndex].options.forEach(opt => opt.isCorrect = false);
-        // Set selected to true
-        newQuestions[qIndex].options[oIndex].isCorrect = true;
-        newQuestions[qIndex].correctOptionIndex = oIndex;
-        setQuestions(newQuestions);
+        setQuestions((prev) =>
+            prev.map((q, idx) => {
+                if (idx !== qIndex) return q;
+                return {
+                    ...q,
+                    correctOptionIndex: oIndex,
+                    options: q.options.map((opt, optIdx) => ({
+                        ...opt,
+                        isCorrect: optIdx === oIndex,
+                    })),
+                };
+            })
+        );
     };
 
     const addQuestion = () => {
-        setQuestions([
-            ...questions,
-            {
-                text: '',
-                options: [
-                    { text: '', isCorrect: true },
-                    { text: '', isCorrect: false },
-                    { text: '', isCorrect: false },
-                    { text: '', isCorrect: false }
-                ],
-                correctOptionIndex: 0
-            }
-        ]);
+        setQuestions((prev) => [...prev, createEmptyQuestion()]);
     };
 
-    const removeQuestion = (index) => {
-        const newQuestions = [...questions];
-        newQuestions.splice(index, 1);
-        setQuestions(newQuestions);
+    const duplicateQuestion = (index) => {
+        setQuestions((prev) => {
+            const target = prev[index];
+            if (!target) return prev;
+            const clone = {
+                text: target.text,
+                correctOptionIndex: target.correctOptionIndex,
+                options: target.options.map((opt) => ({ ...opt })),
+            };
+            const next = [...prev];
+            next.splice(index + 1, 0, clone);
+            return next;
+        });
+        setErrors({});
+    };
+
+    const moveQuestion = (index, direction) => {
+        const targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= questions.length) return;
+        setQuestions((prev) => {
+            const next = [...prev];
+            const [item] = next.splice(index, 1);
+            next.splice(targetIndex, 0, item);
+            return next;
+        });
+        setErrors({});
+    };
+
+    const removeQuestion = async (index) => {
+        if (questions.length <= 1) {
+            toast({
+                title: 'Cannot remove question',
+                description: 'A test must include at least one question.',
+                variant: 'warn',
+            });
+            return;
+        }
+
+        const approved = await confirm({
+            title: `Delete Question ${index + 1}?`,
+            description: 'This question and all four of its options will be removed from the builder.',
+            confirmLabel: 'Delete question',
+            cancelLabel: 'Keep',
+            variant: 'danger',
+        });
+
+        if (!approved) return;
+
+        setQuestions((prev) => prev.filter((_, idx) => idx !== index));
+        setErrors({});
+    };
+
+    const validateForm = () => {
+        const nextErrors = {};
+
+        if (!testDetails.title.trim()) {
+            nextErrors.title = 'Test title is required.';
+        }
+        if (!testDetails.description.trim()) {
+            nextErrors.description = 'Test description is required.';
+        }
+        const durationNum = Number(testDetails.duration);
+        if (!Number.isFinite(durationNum) || durationNum < 1) {
+            nextErrors.duration = 'Duration must be at least 1 minute.';
+        }
+
+        questions.forEach((q, qIndex) => {
+            if (!q.text.trim()) {
+                nextErrors[`q-${qIndex}-text`] = 'Question prompt is required.';
+            }
+            q.options.forEach((opt, oIndex) => {
+                if (!opt.text.trim()) {
+                    nextErrors[`q-${qIndex}-opt-${oIndex}`] = `Option ${oIndex + 1} is required.`;
+                }
+            });
+        });
+
+        setErrors(nextErrors);
+        return Object.keys(nextErrors).length === 0;
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (submitting) return;
+
+        if (!validateForm()) {
+            toast({
+                title: 'Validation error',
+                description: 'Please fill in all required test details, question prompts, and options.',
+                variant: 'bad',
+            });
+            return;
+        }
+
+        setSubmitting(true);
         try {
             const payload = {
                 ...testDetails,
-                questions: questions.map(q => ({
+                questions: questions.map((q) => ({
                     text: q.text,
-                    options: q.options.map(opt => ({ text: opt.text, isCorrect: opt.isCorrect }))
-                }))
+                    options: q.options.map((opt) => ({
+                        text: opt.text,
+                        isCorrect: opt.isCorrect,
+                    })),
+                })),
             };
 
             await adminService.createTest(payload);
-            alert('Test Created Successfully!');
+            toast({
+                title: 'Test created',
+                description: `"${testDetails.title}" is now live for students.`,
+                variant: 'good',
+            });
             navigate('/admin/dashboard');
-        } catch (error) {
-            console.error(error);
-            alert('Failed to create test');
+        } catch (err) {
+            toast({
+                title: 'Failed to create test',
+                description: err?.response?.data?.message || 'Please review your inputs and try again.',
+                variant: 'bad',
+            });
+        } finally {
+            setSubmitting(false);
         }
     };
 
     return (
-        <div className="max-w-4xl mx-auto space-y-8">
-            <h1 className="text-3xl font-bold text-white">Add New Test</h1>
+        <div className="max-w-4xl mx-auto space-y-6">
+            <PageHeader
+                eyebrow="tests.builder"
+                title="Add test"
+                description="Configure test metadata and build multiple-choice questions."
+                actions={
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        icon={<ArrowLeft className="w-4 h-4" />}
+                        onClick={() => navigate('/admin/manage-tests')}
+                    >
+                        Manage tests
+                    </Button>
+                }
+            />
 
-            <form onSubmit={handleSubmit} className="space-y-8">
-                {/* Test Details Section */}
-                <div className="bg-gray-800 p-6 rounded-xl border border-gray-700 space-y-4">
-                    <h2 className="text-xl font-semibold text-white mb-4">Test Details</h2>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-gray-400 mb-1">Title</label>
-                            <input
-                                type="text"
+            <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                <Window filename="test.details" padding="lg">
+                    <div className="space-y-5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <Input
+                                label="Title"
                                 name="title"
+                                placeholder="e.g. DBMS Normalization & Indexing Mock"
                                 value={testDetails.title}
                                 onChange={handleTestChange}
-                                className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
+                                error={errors.title}
                                 required
                             />
-                        </div>
-                        <div>
-                            <label className="block text-gray-400 mb-1">Subject</label>
-                            <select
+                            <Select
+                                label="Subject"
                                 name="subject"
                                 value={testDetails.subject}
                                 onChange={handleTestChange}
-                                className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
                             >
                                 <option value="DBMS">DBMS</option>
                                 <option value="OS">Operating Systems</option>
                                 <option value="CN">Computer Networks</option>
                                 <option value="DSA">DSA</option>
-                            </select>
+                            </Select>
                         </div>
-                    </div>
 
-                    <div>
-                        <label className="block text-gray-400 mb-1">Description</label>
-                        <textarea
+                        <Textarea
+                            label="Description"
                             name="description"
+                            rows={3}
+                            placeholder="Topics covered, difficulty, and target placement focus..."
                             value={testDetails.description}
                             onChange={handleTestChange}
-                            className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500 h-24"
+                            error={errors.description}
                             required
                         />
+
+                        <div className="max-w-xs">
+                            <Input
+                                label="Duration (minutes)"
+                                type="number"
+                                min={1}
+                                name="duration"
+                                value={testDetails.duration}
+                                onChange={handleTestChange}
+                                error={errors.duration}
+                                className="font-mono"
+                                required
+                            />
+                        </div>
                     </div>
+                </Window>
 
-                    <div>
-                        <label className="block text-gray-400 mb-1">Duration (minutes)</label>
-                        <input
-                            type="number"
-                            name="duration"
-                            value={testDetails.duration}
-                            onChange={handleTestChange}
-                            className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
-                            required
-                        />
-                    </div>
-                </div>
-
-                {/* Questions Section */}
-                <div className="space-y-6">
-                    <h2 className="text-xl font-semibold text-white flex items-center justify-between">
-                        Questions
-                        <button
-                            type="button"
-                            onClick={addQuestion}
-                            className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-lg flex items-center gap-2 transition-colors"
-                        >
-                            <Plus size={16} /> Add Question
-                        </button>
-                    </h2>
-
-                    {questions.map((q, qIndex) => (
-                        <div key={qIndex} className="bg-gray-800 p-6 rounded-xl border border-gray-700 relative">
-                            <button
+                <Window
+                    filename="questions.builder"
+                    padding="lg"
+                    headerRight={
+                        <div className="flex items-center gap-2">
+                            <Badge variant="neutral" className="font-mono">
+                                {questions.length} Qs
+                            </Badge>
+                            <Button
                                 type="button"
-                                onClick={() => removeQuestion(qIndex)}
-                                className="absolute top-4 right-4 text-gray-500 hover:text-red-400 transition-colors"
+                                size="sm"
+                                icon={<Plus className="w-4 h-4" />}
+                                onClick={addQuestion}
                             >
-                                <Trash size={18} />
-                            </button>
+                                Add question
+                            </Button>
+                        </div>
+                    }
+                >
+                    <div className="space-y-6">
+                        {questions.map((q, qIndex) => (
+                            <div
+                                key={qIndex}
+                                className="rounded-lg border border-line bg-panel-2/40 p-4 sm:p-5 space-y-4"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-mono text-xs uppercase tracking-wider text-accent">
+                                            Question #{qIndex + 1}
+                                        </span>
+                                        <Badge variant="good" className="font-mono">
+                                            Correct: Opt {q.correctOptionIndex + 1}
+                                        </Badge>
+                                    </div>
 
-                            <div className="mb-4">
-                                <label className="block text-gray-400 mb-1">Question {qIndex + 1}</label>
-                                <input
-                                    type="text"
+                                    <div className="flex items-center gap-1.5">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => duplicateQuestion(qIndex)}
+                                            aria-label={`Duplicate question ${qIndex + 1}`}
+                                            title="Duplicate question"
+                                            icon={<Copy className="w-3.5 h-3.5" />}
+                                        >
+                                            Duplicate
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => moveQuestion(qIndex, -1)}
+                                            disabled={qIndex === 0}
+                                            aria-label={`Move question ${qIndex + 1} up`}
+                                            title="Move up"
+                                        >
+                                            <ArrowUp className="w-4 h-4" />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => moveQuestion(qIndex, 1)}
+                                            disabled={qIndex === questions.length - 1}
+                                            aria-label={`Move question ${qIndex + 1} down`}
+                                            title="Move down"
+                                        >
+                                            <ArrowDown className="w-4 h-4" />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => removeQuestion(qIndex)}
+                                            aria-label={`Delete question ${qIndex + 1}`}
+                                            title="Delete question"
+                                            className="text-bad hover:bg-bad/10"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <Input
+                                    label="Question prompt"
                                     value={q.text}
                                     onChange={(e) => handleQuestionChange(qIndex, 'text', e.target.value)}
-                                    className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
-                                    placeholder="Enter question text"
+                                    placeholder="Enter question text..."
+                                    error={errors[`q-${qIndex}-text`]}
                                     required
                                 />
-                            </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {q.options.map((opt, oIndex) => (
-                                    <div key={oIndex} className="flex items-center gap-2">
-                                        <input
-                                            type="radio"
-                                            name={`correct-${qIndex}`}
-                                            checked={q.correctOptionIndex === oIndex}
-                                            onChange={() => handleCorrectOptionChange(qIndex, oIndex)}
-                                            className="w-4 h-4 text-blue-600 focus:ring-blue-500 bg-gray-700 border-gray-600"
-                                        />
-                                        <input
-                                            type="text"
-                                            value={opt.text}
-                                            onChange={(e) => handleOptionChange(qIndex, oIndex, e.target.value)}
-                                            className={`flex-1 bg-gray-900 border ${q.correctOptionIndex === oIndex ? 'border-green-500/50' : 'border-gray-700'} rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 text-sm`}
-                                            placeholder={`Option ${oIndex + 1}`}
-                                            required
-                                        />
+                                <div className="space-y-2">
+                                    <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                                        Options (select radio for the correct answer)
                                     </div>
-                                ))}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        {q.options.map((opt, oIndex) => {
+                                            const isSelectedCorrect = q.correctOptionIndex === oIndex;
+                                            return (
+                                                <div
+                                                    key={oIndex}
+                                                    className="flex items-start gap-2.5"
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name={`correct-${qIndex}`}
+                                                        checked={isSelectedCorrect}
+                                                        onChange={() => handleCorrectOptionChange(qIndex, oIndex)}
+                                                        aria-label={`Mark option ${oIndex + 1} of question ${qIndex + 1} as correct`}
+                                                        className="mt-3 h-4 w-4 accent-[var(--good)] cursor-pointer shrink-0"
+                                                    />
+                                                    <Input
+                                                        value={opt.text}
+                                                        onChange={(e) =>
+                                                            handleOptionChange(qIndex, oIndex, e.target.value)
+                                                        }
+                                                        placeholder={`Option ${oIndex + 1}`}
+                                                        error={errors[`q-${qIndex}-opt-${oIndex}`]}
+                                                        className={
+                                                            isSelectedCorrect
+                                                                ? 'border-good focus:border-good'
+                                                                : undefined
+                                                        }
+                                                        required
+                                                    />
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    ))}
-                </div>
+                        ))}
+                    </div>
+                </Window>
 
-                <div className="flex justify-end pt-4">
-                    <button
-                        type="submit"
-                        className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-xl font-semibold shadow-lg shadow-green-900/20 flex items-center gap-2 transition-all transform hover:scale-105"
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={addQuestion}
+                        icon={<Plus className="w-4 h-4" />}
                     >
-                        <Save size={20} />
-                        Save Test
-                    </button>
+                        Add another question
+                    </Button>
+                    <Button
+                        type="submit"
+                        size="lg"
+                        isLoading={submitting}
+                        disabled={submitting}
+                        icon={<Save className="w-4 h-4" />}
+                    >
+                        Save test
+                    </Button>
                 </div>
             </form>
         </div>

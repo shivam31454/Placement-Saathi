@@ -1,126 +1,237 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import adminService from '../../services/adminService';
-import { Trash, Search, FileText, Clock, AlertTriangle } from 'lucide-react';
+import {
+    Window,
+    Input,
+    Button,
+    Badge,
+    PageHeader,
+    Skeleton,
+    EmptyState,
+    useConfirm,
+    useToast,
+} from '../../components/ui';
+import { Trash2, Search, FileText, Clock, Plus, AlertTriangle } from 'lucide-react';
+
+const SUBJECT_BADGE_VARIANTS = {
+    DBMS: 'accent',
+    OS: 'info',
+    CN: 'warn',
+    DSA: 'good',
+};
 
 const ManageTests = () => {
+    const navigate = useNavigate();
+    const confirm = useConfirm();
+    const { toast } = useToast();
+
     const [tests, setTests] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
-    const [deleteLoading, setDeleteLoading] = useState(null); // ID of test being deleted
+    const [deleteLoading, setDeleteLoading] = useState(null);
 
-    useEffect(() => {
-        fetchTests();
-    }, []);
-
-    const fetchTests = async () => {
+    const fetchTests = useCallback(async () => {
+        setLoading(true);
+        setError('');
         try {
             const data = await adminService.getAllTests();
-            setTests(data.data || []);
-        } catch (error) {
-            console.error("Error fetching tests:", error);
-            alert("Failed to load tests");
+            setTests(Array.isArray(data?.data) ? data.data : []);
+        } catch {
+            setError('Failed to load tests. Please try again.');
+            toast({
+                title: 'Load failed',
+                description: 'Could not retrieve tests from the server.',
+                variant: 'bad',
+            });
         } finally {
             setLoading(false);
         }
-    };
+    }, [toast]);
 
-    const handleDelete = async (testId) => {
-        if (!window.confirm("Are you sure? This will delete the test and all its questions permanently!")) return;
+    useEffect(() => {
+        fetchTests();
+    }, [fetchTests]);
 
-        setDeleteLoading(testId);
+    const handleDelete = async (test) => {
+        if (deleteLoading) return;
+
+        const approved = await confirm({
+            title: `Delete "${test.title}"?`,
+            description: 'This will permanently delete the test and all associated questions.',
+            confirmLabel: 'Delete test',
+            cancelLabel: 'Cancel',
+            variant: 'danger',
+        });
+
+        if (!approved) return;
+
+        setDeleteLoading(test._id);
         try {
-            await adminService.deleteTest(testId);
-            setTests(tests.filter(t => t._id !== testId));
-            // alert("Test deleted successfully");
-        } catch (error) {
-            console.error("Error deleting test:", error);
-            alert("Failed to delete test");
+            await adminService.deleteTest(test._id);
+            setTests((prev) => prev.filter((t) => t._id !== test._id));
+            toast({
+                title: 'Test deleted',
+                description: `"${test.title}" has been removed.`,
+                variant: 'good',
+            });
+        } catch {
+            toast({
+                title: 'Failed to delete test',
+                description: 'Please check your connection and try again.',
+                variant: 'bad',
+            });
         } finally {
             setDeleteLoading(null);
         }
     };
 
-    const filteredTests = tests.filter(test =>
-        test.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        test.subject?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-
-    if (loading) return (
-        <div className="flex justify-center items-center h-64">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
-        </div>
-    );
+    const filteredTests = useMemo(() => {
+        const query = searchTerm.trim().toLowerCase();
+        if (!query) return tests;
+        return tests.filter(
+            (test) =>
+                (test.title || '').toLowerCase().includes(query) ||
+                (test.subject || '').toLowerCase().includes(query)
+        );
+    }, [tests, searchTerm]);
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <h1 className="text-3xl font-bold text-white">Manage Tests</h1>
-                <div className="relative w-full md:w-64">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 h-4 w-4" />
-                    <input
-                        type="text"
-                        placeholder="Search tests..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:border-blue-500"
-                    />
-                </div>
-            </div>
-
-            {tests.length === 0 ? (
-                <div className="text-center py-12 bg-gray-800 rounded-xl border border-gray-700">
-                    <div className="bg-gray-700 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <FileText className="h-8 w-8 text-gray-400" />
-                    </div>
-                    <h3 className="text-xl font-medium text-white">No tests created yet</h3>
-                    <p className="text-gray-400 mt-2">Create your first test from the 'Add Test' page.</p>
-                </div>
-            ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {filteredTests.map((test) => (
-                        <div key={test._id} className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden hover:border-blue-500/50 transition-all flex flex-col h-full">
-                            <div className="p-6 flex-1">
-                                <div className="flex justify-between items-start mb-4">
-                                    <span className={`px-2 py-1 text-xs font-bold rounded-md uppercase tracking-wide
-                                        ${test.subject === 'DBMS' ? 'bg-blue-900/40 text-blue-400' :
-                                            test.subject === 'OS' ? 'bg-purple-900/40 text-purple-400' :
-                                                'bg-green-900/40 text-green-400'}`}>
-                                        {test.subject || 'General'}
-                                    </span>
-                                    <button
-                                        onClick={() => handleDelete(test._id)}
-                                        disabled={deleteLoading === test._id}
-                                        className="text-gray-500 hover:text-red-500 transition-colors p-1"
-                                        title="Delete Test"
-                                    >
-                                        {deleteLoading === test._id ? (
-                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-red-500 border-t-transparent"></div>
-                                        ) : (
-                                            <Trash size={18} />
-                                        )}
-                                    </button>
-                                </div>
-
-                                <h3 className="text-xl font-bold text-white mb-2 line-clamp-2">{test.title}</h3>
-                                <p className="text-gray-400 text-sm line-clamp-3 mb-4">{test.description}</p>
-
-                                <div className="flex items-center gap-4 text-sm text-gray-500 mt-auto">
-                                    <div className="flex items-center gap-1">
-                                        <Clock size={14} />
-                                        <span>{test.duration}m</span>
-                                    </div>
-                                    <div className="flex items-center gap-1">
-                                        <FileText size={14} />
-                                        <span>{test.questions?.length || 0} Qs</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="bg-gray-900/50 px-6 py-3 border-t border-gray-700 flex justify-between items-center text-xs text-gray-500">
-                                <span>Created: {new Date(test.createdAt).toLocaleDateString()}</span>
-                            </div>
+            <PageHeader
+                eyebrow="tests.catalog"
+                title="Manage tests"
+                description="Review active mock assessments, inspect configurations, or remove outdated tests."
+                actions={
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+                        <div className="relative w-full sm:w-64">
+                            <Input
+                                placeholder="Search tests..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-9"
+                                aria-label="Search tests"
+                            />
+                            <Search
+                                className="w-4 h-4 text-muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                                aria-hidden="true"
+                            />
                         </div>
+                        <Button
+                            size="sm"
+                            icon={<Plus className="w-4 h-4" />}
+                            onClick={() => navigate('/admin/add-test')}
+                        >
+                            Add test
+                        </Button>
+                    </div>
+                }
+            />
+
+            {loading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {[1, 2, 3].map((card) => (
+                        <Window key={card} filename={`test-${card}`}>
+                            <div className="space-y-3">
+                                <Skeleton className="h-5 w-20" />
+                                <Skeleton className="h-6 w-3/4" />
+                                <Skeleton className="h-12 w-full" />
+                                <Skeleton className="h-4 w-1/2" />
+                            </div>
+                        </Window>
                     ))}
+                </div>
+            ) : error ? (
+                <Window filename="tests.error">
+                    <EmptyState
+                        icon={<AlertTriangle className="w-6 h-6 text-bad" />}
+                        eyebrow="load_error"
+                        title="Unable to load tests"
+                        description={error}
+                        actionLabel="Retry"
+                        onAction={fetchTests}
+                    />
+                </Window>
+            ) : tests.length === 0 ? (
+                <Window filename="tests.catalog">
+                    <EmptyState
+                        icon={<FileText className="w-6 h-6" />}
+                        title="No tests created yet"
+                        description="Create your first mock test from the test builder."
+                        actionLabel="Add test"
+                        onAction={() => navigate('/admin/add-test')}
+                    />
+                </Window>
+            ) : filteredTests.length === 0 ? (
+                <Window filename="tests.catalog">
+                    <EmptyState
+                        icon={<Search className="w-6 h-6" />}
+                        title="No matching tests"
+                        description={`No tests matched "${searchTerm}".`}
+                        actionLabel="Clear search"
+                        onAction={() => setSearchTerm('')}
+                    />
+                </Window>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredTests.map((test) => {
+                        const subjectKey = (test.subject || 'General').toUpperCase();
+                        const badgeVariant = SUBJECT_BADGE_VARIANTS[subjectKey] || 'neutral';
+                        const isDeleting = deleteLoading === test._id;
+
+                        return (
+                            <Window
+                                key={test._id}
+                                filename={`${(test.subject || 'general').toLowerCase()}.test`}
+                                headerRight={
+                                    <Badge variant={badgeVariant} className="font-mono uppercase">
+                                        {test.subject || 'General'}
+                                    </Badge>
+                                }
+                                className="flex flex-col h-full"
+                                bodyClassName="flex-1 flex flex-col justify-between gap-4"
+                            >
+                                <div className="space-y-2.5">
+                                    <h2 className="text-lg font-semibold text-ink line-clamp-2">
+                                        {test.title}
+                                    </h2>
+                                    <p className="text-sm text-muted line-clamp-3 leading-relaxed">
+                                        {test.description}
+                                    </p>
+                                </div>
+
+                                <div className="space-y-3 pt-3 border-t border-line">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <Clock className="w-3.5 h-3.5 text-accent" />
+                                            {test.duration}m
+                                        </span>
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <FileText className="w-3.5 h-3.5 text-info" />
+                                            {test.questions?.length || 0} Qs
+                                        </span>
+                                        <span>
+                                            {new Date(test.createdAt).toLocaleDateString()}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex justify-end">
+                                        <Button
+                                            variant="danger"
+                                            size="sm"
+                                            isLoading={isDeleting}
+                                            disabled={Boolean(deleteLoading)}
+                                            icon={<Trash2 className="w-3.5 h-3.5" />}
+                                            onClick={() => handleDelete(test)}
+                                        >
+                                            Delete
+                                        </Button>
+                                    </div>
+                                </div>
+                            </Window>
+                        );
+                    })}
                 </div>
             )}
         </div>
