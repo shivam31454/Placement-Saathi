@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import TerminalPreview from '../components/landing/TerminalPreview';
 import VoiceWaveform from '../components/landing/VoiceWaveform';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import '../styles/landing-ide.css';
 
 export default function LandingPage() {
@@ -19,6 +20,7 @@ export default function LandingPage() {
             <a href="#ats">ats scanner</a>
           </nav>
           <div className="ide-header-actions">
+            <ThemeToggle variant="inline" />
             <Link className="ide-btn" to="/login">
               sign in
             </Link>

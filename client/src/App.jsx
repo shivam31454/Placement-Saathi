@@ -20,6 +20,7 @@ const SubjectView = lazy(() => import('./pages/learning/SubjectView'));
 const PracticeArena = lazy(() => import('./pages/learning/PracticeArena'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const DesignSystem = lazy(() => import('./pages/DesignSystem'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 const AIChatWidget = lazy(() => import('./components/chat/AIChatWidget'));
 const StudentLayout = lazy(() => import('./components/layout/StudentLayout'));
@@ -133,6 +134,7 @@ function App() {
         {/* Public & Design System Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/design-system" element={<DesignSystem />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </AnimatePresence>
   );
