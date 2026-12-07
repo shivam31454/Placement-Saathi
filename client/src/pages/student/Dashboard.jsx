@@ -87,8 +87,15 @@ const difficultyVariant = (difficulty) => {
   return 'neutral';
 };
 
+const formatRemainingTime = (ms) => {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+};
+
 const Dashboard = () => {
-  const { user } = useAuthStore();
+  const { user, refreshUser } = useAuthStore();
   const navigate = useNavigate();
   const { toast } = useToast();
   const confirm = useConfirm();
@@ -103,13 +110,15 @@ const Dashboard = () => {
   const [insightsLoading, setInsightsLoading] = useState(true);
   const [chartTokens, setChartTokens] = useState(readThemeTokens);
 
-  // LeetCode verification states
-  const [verificationStep, setVerificationStep] = useState('idle'); // 'idle' | 'pending' | 'verifying'
-  const [verificationCode, setVerificationCode] = useState('');
+  // LeetCode verification UI state (status & pending code come strictly from server auth user)
+  const [isVerifyingLc, setIsVerifyingLc] = useState(false);
   const [verificationError, setVerificationError] = useState('');
+  const [expiredNotice, setExpiredNotice] = useState('');
   const [lcUsernameInput, setLcUsernameInput] = useState('');
   const [initiatingLc, setInitiatingLc] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const lcInputRef = useRef(null);
+  const expiredSyncDoneRef = useRef(false);
 
   useEffect(() => {
     const updateChartTokens = () => setChartTokens(readThemeTokens());
@@ -135,10 +144,20 @@ const Dashboard = () => {
       setTests(testsRes.data?.data || []);
       const analyticsData = analyticsRes.data?.data || {};
 
-      try {
-        const leetcodeRes = await api.get('/leetcode/analytics');
-        analyticsData.leetcode = leetcodeRes.data?.data || null;
-      } catch {
+      let isVerifiedUser = useAuthStore.getState().user?.leetcodeStatus === 'verified';
+      if (!useAuthStore.getState().user && refreshUser) {
+        const loaded = await refreshUser();
+        isVerifiedUser = loaded?.leetcodeStatus === 'verified';
+      }
+
+      if (isVerifiedUser) {
+        try {
+          const leetcodeRes = await api.get('/leetcode/analytics');
+          analyticsData.leetcode = leetcodeRes.data?.data || null;
+        } catch {
+          analyticsData.leetcode = null;
+        }
+      } else {
         analyticsData.leetcode = null;
       }
 
@@ -172,7 +191,44 @@ const Dashboard = () => {
       setLoading(false);
       setInsightsLoading(false);
     }
-  }, []);
+  }, [refreshUser]);
+
+  const pendingExpiresAtMs = user?.leetcodePending?.expiresAt
+    ? new Date(user.leetcodePending.expiresAt).getTime()
+    : null;
+  const isServerPending =
+    user?.leetcodeStatus === 'pending' &&
+    Boolean(user?.leetcodePending?.code) &&
+    Number.isFinite(pendingExpiresAtMs);
+  const pendingRemainingMs = isServerPending ? pendingExpiresAtMs - nowMs : 0;
+  const effectiveLcStatus =
+    user?.leetcodeStatus === 'verified'
+      ? 'verified'
+      : isServerPending && pendingRemainingMs > 0
+      ? 'pending'
+      : 'none';
+
+  useEffect(() => {
+    if (!isServerPending) {
+      expiredSyncDoneRef.current = false;
+      return undefined;
+    }
+
+    setNowMs(Date.now());
+    const intervalId = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [isServerPending, pendingExpiresAtMs]);
+
+  useEffect(() => {
+    if (isServerPending && pendingRemainingMs <= 0 && !expiredSyncDoneRef.current) {
+      expiredSyncDoneRef.current = true;
+      setExpiredNotice('Verification code expired. Start linking again.');
+      setVerificationError('');
+      refreshUser();
+    }
+  }, [isServerPending, pendingRemainingMs, refreshUser]);
 
   useEffect(() => {
     fetchData();
@@ -206,13 +262,13 @@ const Dashboard = () => {
 
     setInitiatingLc(true);
     setVerificationError('');
+    setExpiredNotice('');
     try {
       const res = await api.post('/leetcode/initiate-verification', {
         username: lcUsernameInput.trim(),
       });
       if (res.data?.success) {
-        setVerificationCode(res.data.verificationCode);
-        setVerificationStep('pending');
+        await refreshUser();
       }
     } catch (err) {
       toast({
@@ -226,7 +282,7 @@ const Dashboard = () => {
   };
 
   const handleVerifyLeetCode = async () => {
-    setVerificationStep('verifying');
+    setIsVerifyingLc(true);
     setVerificationError('');
     try {
       const res = await api.post('/leetcode/verify');
@@ -236,21 +292,51 @@ const Dashboard = () => {
           description: 'Your problem analytics are now synced.',
           variant: 'good',
         });
-        setVerificationStep('idle');
-        setVerificationCode('');
         setLcUsernameInput('');
+        setExpiredNotice('');
+        await refreshUser();
         await fetchData();
       }
     } catch (err) {
-      setVerificationError(err.response?.data?.error || 'Verification failed. Confirm your Display Name and try again.');
-      setVerificationStep('pending');
+      const message =
+        err.response?.data?.error ||
+        'Verification failed. Confirm your Display Name and try again.';
+      setVerificationError(message);
+      await refreshUser();
+    } finally {
+      setIsVerifyingLc(false);
+    }
+  };
+
+  const handleCancelVerification = async () => {
+    try {
+      await api.post('/leetcode/cancel-verification');
+      setVerificationError('');
+      setExpiredNotice('');
+      await refreshUser();
+      await fetchData();
+    } catch (err) {
+      toast({
+        title: 'Cancel failed',
+        description: err.response?.data?.error || 'Could not cancel verification.',
+        variant: 'bad',
+      });
+    }
+  };
+
+  const handleDismissResetNotice = async () => {
+    try {
+      await api.post('/leetcode/dismiss-reset-notice');
+      await refreshUser();
+    } catch {
+      // ignore non-critical dismiss failure
     }
   };
 
   const handleUnlinkLeetCode = async () => {
     const ok = await confirm({
       title: 'Unlink LeetCode account',
-      description: `Disconnect ${analytics?.leetcode?.username || 'your LeetCode profile'} from Placement Saathi?`,
+      description: `Disconnect ${user?.leetcodeUsername || 'your LeetCode profile'} from Placement Saathi?`,
       confirmLabel: 'Unlink',
       cancelLabel: 'Keep linked',
       variant: 'danger',
@@ -265,6 +351,7 @@ const Dashboard = () => {
         variant: 'info',
       });
       setGraphType('tests');
+      await refreshUser();
       await fetchData();
     } catch (err) {
       toast({
@@ -276,11 +363,13 @@ const Dashboard = () => {
   };
 
   const handleCopyCode = async () => {
+    const code = user?.leetcodePending?.code;
+    if (!code) return;
     try {
-      await navigator.clipboard.writeText(verificationCode);
+      await navigator.clipboard.writeText(code);
       toast({
         title: 'Verification code copied',
-        description: verificationCode,
+        description: code,
         variant: 'good',
       });
     } catch {
@@ -294,7 +383,7 @@ const Dashboard = () => {
 
   const totalTests = analytics?.stats?.totalTests || 0;
   const totalPass = analytics?.stats?.totalPass || 0;
-  const hasLeetCode = Boolean(analytics?.leetcode?.username);
+  const hasLeetCode = effectiveLcStatus === 'verified';
   const isNewUser = totalTests === 0 && !hasLeetCode;
   const rawAccuracy = analytics?.stats?.avgScore ?? analytics?.stats?.avgAccuracy;
   const accuracyDisplay = totalTests > 0 && rawAccuracy !== undefined && rawAccuracy !== null
@@ -481,7 +570,7 @@ const Dashboard = () => {
     },
   ];
 
-  const lcStep = hasLeetCode ? 3 : verificationStep === 'idle' ? 1 : 2;
+  const lcStep = effectiveLcStatus === 'verified' ? 3 : effectiveLcStatus === 'pending' ? 2 : 1;
 
   return (
     <div className="max-w-content mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -508,28 +597,34 @@ const Dashboard = () => {
             </Badge>
           }
         >
-          {hasLeetCode ? (
+          {effectiveLcStatus === 'verified' ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-good shrink-0" aria-hidden="true" />
                 <span className="font-mono text-xs text-muted">verified:</span>
                 <span className="font-mono text-xs font-bold text-good truncate">
-                  {analytics.leetcode.username}
+                  {user?.leetcodeUsername}
                 </span>
               </div>
               <Button size="sm" variant="danger" onClick={handleUnlinkLeetCode}>
                 Unlink
               </Button>
             </div>
-          ) : verificationStep === 'pending' || verificationStep === 'verifying' ? (
+          ) : effectiveLcStatus === 'pending' ? (
             <div className="space-y-3">
-              <p className="font-sans text-xs text-muted">
-                Add this temporary code to your LeetCode Display Name, then click Verify.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-sans text-xs text-muted">
+                  Verify <span className="font-mono font-bold text-ink">{user?.leetcodePending?.username}</span>: add this temporary code to your Display Name.
+                </p>
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-warn">
+                  <Clock className="w-3 h-3" aria-hidden="true" />
+                  {formatRemainingTime(pendingRemainingMs)} left
+                </span>
+              </div>
 
               <div className="flex items-center justify-between gap-2 bg-panel-2 border border-line rounded-lg px-3 py-2">
                 <code className="font-mono text-sm font-bold text-good tracking-wider">
-                  {verificationCode}
+                  {user?.leetcodePending?.code}
                 </code>
                 <Button size="sm" variant="secondary" icon={Copy} onClick={handleCopyCode}>
                   Copy
@@ -563,7 +658,7 @@ const Dashboard = () => {
                 <Button
                   size="sm"
                   className="flex-1"
-                  isLoading={verificationStep === 'verifying'}
+                  isLoading={isVerifyingLc}
                   onClick={handleVerifyLeetCode}
                 >
                   Verify now
@@ -571,33 +666,50 @@ const Dashboard = () => {
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => {
-                    setVerificationStep('idle');
-                    setVerificationCode('');
-                    setVerificationError('');
-                  }}
+                  onClick={handleCancelVerification}
                 >
                   Cancel
                 </Button>
               </div>
             </div>
           ) : (
-            <form onSubmit={handleInitiateVerification} className="flex flex-col sm:flex-row gap-2">
-              <div className="flex-1">
-                <Input
-                  id="leetcode-username-input"
-                  ref={lcInputRef}
-                  type="text"
-                  placeholder="LeetCode username"
-                  aria-label="LeetCode username"
-                  value={lcUsernameInput}
-                  onChange={(e) => setLcUsernameInput(e.target.value)}
-                />
-              </div>
-              <Button type="submit" size="md" isLoading={initiatingLc} icon={Link2}>
-                Link
-              </Button>
-            </form>
+            <div className="space-y-2.5">
+              {user?.leetcodeResetNotice && (
+                <div role="status" className="flex items-start justify-between gap-2 font-mono text-xs text-warn bg-warn/10 border border-warn/40 rounded-lg p-2.5">
+                  <span>
+                    Your previous unverified LeetCode link was reset. Start linking again.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDismissResetNotice}
+                    className="text-muted hover:text-ink underline shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+              {expiredNotice && (
+                <p role="status" className="font-mono text-xs text-warn bg-warn/10 border border-warn/40 rounded-lg p-2.5">
+                  {expiredNotice}
+                </p>
+              )}
+              <form onSubmit={handleInitiateVerification} className="flex flex-col sm:flex-row gap-2">
+                <div className="flex-1">
+                  <Input
+                    id="leetcode-username-input"
+                    ref={lcInputRef}
+                    type="text"
+                    placeholder="LeetCode username"
+                    aria-label="LeetCode username"
+                    value={lcUsernameInput}
+                    onChange={(e) => setLcUsernameInput(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" size="md" isLoading={initiatingLc} icon={Link2}>
+                  Link
+                </Button>
+              </form>
+            </div>
           )}
         </Window>
       </section>
@@ -649,9 +761,9 @@ const Dashboard = () => {
           <div className="p-5">
             <Stat
               label="LeetCode solved"
-              value={analytics?.leetcode?.totalSolved?.all ?? '-'}
+              value={hasLeetCode ? analytics?.leetcode?.totalSolved?.all ?? '-' : '-'}
               sublabel={
-                analytics?.leetcode?.totalSolved
+                hasLeetCode && analytics?.leetcode?.totalSolved
                   ? `E ${analytics.leetcode.totalSolved.easy} · M ${analytics.leetcode.totalSolved.medium} · H ${analytics.leetcode.totalSolved.hard}`
                   : 'Link LeetCode to sync'
               }
@@ -680,7 +792,7 @@ const Dashboard = () => {
       </Window>
 
       {/* LeetCode Analysis & Recommended Problems */}
-      {analytics?.leetcode ? (
+      {hasLeetCode && analytics?.leetcode ? (
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Window filename="analysis.report">
             {analytics.leetcode.analyzedTags?.length > 0 ? (
