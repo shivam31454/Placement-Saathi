@@ -261,6 +261,15 @@ JWT_SECRET=your_super_secret_key_here
 GROQ_API_KEY=gsk_your_groq_api_key
 ```
 
+Optional AI model overrides for `server/.env` / Render:
+
+| Variable | Required | Default | Purpose |
+|----------|----------|---------|---------|
+| `GROQ_MODEL_INTERVIEW` | No | `openai/gpt-oss-120b` | Model used for `/api/v1/ai/interview` mock interview replies |
+| `GROQ_MODEL_CHAT` | No | `openai/gpt-oss-120b` | Model used for `/api/v1/ai/chat` student assistant replies |
+| `GROQ_MODEL_INSIGHTS` | No | `openai/gpt-oss-20b` | Model used for `/api/v1/ai/insights` dashboard study insights |
+| `GROQ_MODEL_PRACTICE` | No | `openai/gpt-oss-20b` | Model used for `/api/v1/practice/generate` MCQ generation |
+
 **Client** (`client/.env`):
 ```env
 VITE_API_URL=http://localhost:5000/api/v1

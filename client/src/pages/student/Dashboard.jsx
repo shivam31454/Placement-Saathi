@@ -108,6 +108,7 @@ const Dashboard = () => {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [insights, setInsights] = useState(null);
   const [insightsLoading, setInsightsLoading] = useState(true);
+  const [insightsNotice, setInsightsNotice] = useState('');
   const [chartTokens, setChartTokens] = useState(readThemeTokens);
 
   // LeetCode verification UI state (status & pending code come strictly from server auth user)
@@ -164,6 +165,7 @@ const Dashboard = () => {
       setAnalytics(analyticsData);
       setLoading(false);
 
+      setInsightsNotice('');
       try {
         const insightsRes = await api.post('/ai/insights', {
           testPerformance: analyticsData.history || [],
@@ -177,7 +179,22 @@ const Dashboard = () => {
             action_item: 'Take an initial test or link your LeetCode username above.',
           });
         }
-      } catch {
+      } catch (insightsErr) {
+        const status = insightsErr?.response?.status;
+        const retryAfter = insightsErr?.response?.data?.retryAfter;
+        let notice = '';
+        if (status === 429) {
+          notice = retryAfter
+            ? `Insights rate limit reached. Try again in ${retryAfter}s.`
+            : insightsErr?.response?.data?.error || 'Too many insights requests. Please wait a moment.';
+          toast({ title: 'AI insights rate limited', description: notice, variant: 'warn' });
+        } else if (status === 503) {
+          notice = insightsErr?.response?.data?.error || 'AI is temporarily unavailable right now.';
+          toast({ title: 'AI insights unavailable', description: notice, variant: 'danger' });
+        }
+        if (notice) {
+          setInsightsNotice(notice);
+        }
         setInsights({
           short_summary: 'Keep practicing consistently across your target topics.',
           action_item: 'Take a timed mock test to generate fresh performance signals.',
@@ -191,7 +208,7 @@ const Dashboard = () => {
       setLoading(false);
       setInsightsLoading(false);
     }
-  }, [refreshUser]);
+  }, [refreshUser, toast]);
 
   const pendingExpiresAtMs = user?.leetcodePending?.expiresAt
     ? new Date(user.leetcodePending.expiresAt).getTime()
@@ -889,6 +906,11 @@ const Dashboard = () => {
               </div>
             ) : (
               <div className="space-y-1.5">
+                {insightsNotice && (
+                  <p role="alert" className="font-mono text-xs text-warn bg-warn-soft border border-warn/40 rounded px-2 py-1">
+                    {insightsNotice}
+                  </p>
+                )}
                 <p className="font-sans text-sm text-ink leading-relaxed">
                   {insights?.short_summary}
                 </p>
