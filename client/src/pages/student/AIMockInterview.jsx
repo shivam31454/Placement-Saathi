@@ -128,6 +128,7 @@ const AIMockInterview = () => {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [micError, setMicError] = useState('');
+  const [aiError, setAiError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [selectedGender, setSelectedGender] = useState(null); // 'male' or 'female'
@@ -399,6 +400,7 @@ const AIMockInterview = () => {
     if (greetingTimerRef.current) clearTimeout(greetingTimerRef.current);
     stopRecording();
     setSelectedGender(null);
+    setAiError('');
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     if (recognitionRef.current) {
       try {
@@ -446,6 +448,7 @@ const AIMockInterview = () => {
         }
       }
 
+      setAiError('');
       setIsLoading(true);
 
       try {
@@ -459,14 +462,34 @@ const AIMockInterview = () => {
         speak(aiResponse);
       } catch (error) {
         console.error('AI API Error:', error);
-        const errorMsg = "I'm having trouble connecting to my brain. Please try again.";
+        const status = error.response?.status;
+        const retryAfter = error.response?.data?.retryAfter;
+        let errorMsg =
+          error.response?.data?.error ||
+          "I'm having trouble connecting right now. You can keep typing your answer and retry shortly.";
+
+        if (status === 429) {
+          errorMsg = retryAfter
+            ? `AI rate limit reached. Please retry in ${retryAfter} seconds.`
+            : error.response?.data?.error || 'Too many requests right now. Please wait a moment before sending your next reply.';
+        } else if (status === 503) {
+          errorMsg =
+            error.response?.data?.error ||
+            'AI is temporarily unavailable. You can still type notes in the transcript and try again shortly.';
+        }
+
+        setAiError(errorMsg);
         addMessage('ai', errorMsg);
-        speak(errorMsg);
+        toast({
+          title: status === 429 ? 'AI rate limit reached' : 'AI temporarily unavailable',
+          description: errorMsg,
+          variant: status === 429 ? 'warn' : 'danger',
+        });
       } finally {
         setIsLoading(false);
       }
     },
-    [addMessage, inputText, messages, speak]
+    [addMessage, inputText, messages, speak, toast]
   );
 
   useEffect(() => {
@@ -774,6 +797,16 @@ const AIMockInterview = () => {
               </div>
 
               <div className="p-3.5 bg-panel-2 border-t border-line space-y-2">
+                {aiError && (
+                  <div
+                    role="alert"
+                    className="p-2 rounded-lg bg-warn-soft border border-warn text-warn font-mono text-xs flex items-center gap-1.5"
+                  >
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{aiError}</span>
+                  </div>
+                )}
+
                 {micError && (
                   <div
                     role="alert"

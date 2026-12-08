@@ -1,10 +1,16 @@
-const Groq = require('groq-sdk');
 const Topic = require('../models/Topic');
 const Subject = require('../models/Subject');
 const PracticeQuestion = require('../models/PracticeQuestion');
 const TestAttempt = require('../models/TestAttempt');
+const {
+    GROQ_MODELS,
+    createGroqClient,
+    classifyGroqError,
+    completeWithRetry,
+    parseJsonSafe,
+} = require('../config/ai');
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const groq = createGroqClient();
 
 // @desc    Generate MCQs for a topic using Grok
 // @route   POST /api/practice/generate
@@ -32,7 +38,7 @@ exports.generatePracticeTest = async (req, res) => {
         if (!topic) return res.status(404).json({ error: 'Topic not found' });
 
         const prompt = `Generate 10 multiple-choice questions (MCQs) on the topic "${topic.title}" (Subject: ${topic.subject.name}) at ${difficulty || 'Medium'} level.
-    Return ONLY a raw JSON array (no markdown formatting). Each object must have:
+    Return ONLY a JSON object with a "questions" array of 10 items. Each item must have:
     - questionText (string)
     - options (array of 4 strings)
     - correctAnswer (string, must exactly match one of the options)
@@ -40,16 +46,41 @@ exports.generatePracticeTest = async (req, res) => {
     
     Ensure questions are conceptual and suitable for placement exams.`;
 
-        const chatCompletion = await groq.chat.completions.create({
-            messages: [{ role: 'user', content: prompt }],
-            model: 'llama3-8b-8192', // or any available model
-        });
+        let parsedQuestions = [];
+        try {
+            const { content, usedFallback } = await completeWithRetry(
+                groq,
+                {
+                    messages: [{ role: 'user', content: prompt }],
+                    model: GROQ_MODELS.PRACTICE,
+                    temperature: 0.6,
+                    max_completion_tokens: 3000,
+                    response_format: { type: 'json_object' },
+                },
+                '{}'
+            );
 
-        let generatedContent = chatCompletion.choices[0]?.message?.content || '[]';
-        // Clean up if Grok wraps in code blocks
-        generatedContent = generatedContent.replace(/```json/g, '').replace(/```/g, '').trim();
-
-        const parsedQuestions = JSON.parse(generatedContent);
+            if (!usedFallback) {
+                parsedQuestions = parseJsonSafe(
+                    content,
+                    (raw) => {
+                        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.questions) ? raw.questions : null;
+                        return list || null;
+                    },
+                    []
+                );
+            }
+        } catch (aiError) {
+            const classified = classifyGroqError(aiError, 'practice');
+            if (classified.retryAfter) {
+                res.set('Retry-After', String(classified.retryAfter));
+            }
+            return res.status(classified.statusCode).json({
+                success: false,
+                error: classified.error,
+                ...(classified.retryAfter ? { retryAfter: classified.retryAfter } : {}),
+            });
+        }
 
         // 3. Save to DB
         const savedQuestions = [];

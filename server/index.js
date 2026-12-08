@@ -6,8 +6,12 @@ const morgan = require('morgan');
 require('dotenv').config();
 
 const connectDB = require('./config/db');
+const { logConfiguredModels } = require('./config/ai');
 
 const app = express();
+
+// Startup diagnostics (model names only, never keys)
+logConfiguredModels();
 
 // Middleware
 app.use(express.json());

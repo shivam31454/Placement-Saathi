@@ -74,9 +74,21 @@ const AIChatWidget = () => {
       }
     } catch (error) {
       console.error('Chat Error:', error);
-      const errorMessage =
+      const status = error.response?.status;
+      const retryAfter = error.response?.data?.retryAfter;
+      let errorMessage =
+        error.response?.data?.error ||
         error.response?.data?.message ||
         "Sorry, I'm having trouble connecting right now.";
+
+      if (status === 429) {
+        errorMessage = retryAfter
+          ? `Rate limit reached. Please try again in ${retryAfter} seconds.`
+          : error.response?.data?.error || 'Too many requests right now. Please wait a moment and try again.';
+      } else if (status === 503) {
+        errorMessage = error.response?.data?.error || 'AI is temporarily unavailable. Please try again shortly.';
+      }
+
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', content: errorMessage },
